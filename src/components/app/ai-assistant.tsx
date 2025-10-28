@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Wand2, Loader2, Sparkles } from 'lucide-react';
-import type { Task, Habit, Goal } from '@/types';
+import type { Task, Habit } from '@/types';
 import { prioritizeTasksWithAI } from '@/ai/flows/prioritize-tasks-with-ai';
 import { analyzeHabitPatterns } from '@/ai/flows/analyze-habit-patterns';
 import { suggestRegenerativeTasks } from '@/ai/flows/suggest-regenerative-tasks';
@@ -49,6 +49,7 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
         )
       });
     } catch (error) {
+      console.error(error);
       toast({ variant: 'destructive', title: 'AI Error', description: 'Could not prioritize tasks.' });
     }
     setIsLoading(false);
@@ -59,13 +60,14 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
     setResult(null);
     try {
       const response = await analyzeHabitPatterns({
-        habits: JSON.stringify(habits, null, 2),
+        habits: JSON.stringify(habits, (key, value) => key === 'lastCompleted' && value ? new Date(value).toISOString().split('T')[0] : value, 2),
       });
       setResult({
         title: "AI Habit Analysis",
         content: <p className="text-sm text-muted-foreground whitespace-pre-wrap">{response.insights}</p>
       });
     } catch (error) {
+       console.error(error);
        toast({ variant: 'destructive', title: 'AI Error', description: 'Could not analyze habits.' });
     }
     setIsLoading(false);
@@ -88,6 +90,7 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
             )
         })
     } catch (error) {
+        console.error(error);
         toast({ variant: 'destructive', title: 'AI Error', description: 'Could not suggest tasks.' });
     }
     setIsLoading(false);
@@ -107,14 +110,14 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
         <Accordion type="single" collapsible className="w-full" defaultValue="item-1">
           <AccordionItem value="item-1">
             <AccordionTrigger>AI Actions</AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-2 pt-2">
-               <Button onClick={handlePrioritize} disabled={isLoading} className="w-full justify-start">
+            <AccordionContent className="flex flex-col sm:flex-row gap-2 pt-2">
+               <Button onClick={handlePrioritize} disabled={isLoading} className="w-full justify-center sm:justify-start">
                 <Sparkles className="mr-2 h-4 w-4" /> Prioritize My Tasks
               </Button>
-              <Button onClick={handleAnalyze} disabled={isLoading} className="w-full justify-start">
+              <Button onClick={handleAnalyze} disabled={isLoading} className="w-full justify-center sm:justify-start">
                 <Sparkles className="mr-2 h-4 w-4" /> Analyze My Habits
               </Button>
-               <Button onClick={handleSuggest} disabled={isLoading} className="w-full justify-start">
+               <Button onClick={handleSuggest} disabled={isLoading} className="w-full justify-center sm:justify-start">
                 <Sparkles className="mr-2 h-4 w-4" /> Suggest New Tasks
               </Button>
             </AccordionContent>
@@ -127,7 +130,7 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
           </div>
         )}
         {result && (
-          <Card className="bg-secondary/50">
+          <Card className="bg-card/50 dark:bg-secondary/20">
             <CardHeader>
                 <CardTitle className="text-lg">{result.title}</CardTitle>
             </CardHeader>

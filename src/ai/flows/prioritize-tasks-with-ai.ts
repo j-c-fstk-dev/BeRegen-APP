@@ -14,8 +14,8 @@ const PrioritizeTasksInputSchema = z.object({
   tasks: z
     .array(z.string())
     .describe('A list of tasks to prioritize.'),
-  context: z.string().describe('The current context of the user.'),
-  goals: z.string().describe('The goals of the user.'),
+  context: z.string().describe('The current context of the user, including their goals and recent activities.'),
+  goals: z.string().describe('The long-term regenerative goals of the user.'),
 });
 export type PrioritizeTasksInput = z.infer<typeof PrioritizeTasksInputSchema>;
 
@@ -25,7 +25,7 @@ const PrioritizeTasksOutputSchema = z.object({
     .describe('A list of prioritized tasks based on context and goals.'),
   reasoning: z
     .string()
-    .describe('The AI reasoning behind the prioritization of tasks.'),
+    .describe('The AI reasoning behind the prioritization of tasks, explaining how the order helps achieve goals.'),
 });
 export type PrioritizeTasksOutput = z.infer<typeof PrioritizeTasksOutputSchema>;
 
@@ -37,26 +37,17 @@ const prioritizeTasksPrompt = ai.definePrompt({
   name: 'prioritizeTasksPrompt',
   input: {schema: PrioritizeTasksInputSchema},
   output: {schema: PrioritizeTasksOutputSchema},
-  prompt: `You are an AI assistant designed to prioritize tasks based on user context and goals.
+  prompt: `You are a goal manager and AI coach. Your purpose is to help the user achieve their regenerative goals by strategically prioritizing their daily tasks.
 
-  Given the following tasks:
+  Given the user's outstanding tasks, their current context, and their long-term goals, prioritize the tasks in a way that creates momentum and reinforces positive habits.
+
+  Tasks to prioritize:
   {{#each tasks}}- {{this}}\n{{/each}}
 
-  The user's current context is: {{context}}
-  The user's goals are: {{goals}}
+  User's current context: {{context}}
+  User's long-term goals: {{goals}}
 
-  Prioritize the tasks to best align with the user's goals and context, focusing on tasks that promote regenerative actions.
-  Explain your reasoning for the prioritization.
-
-  Output the prioritized tasks as a numbered list and then provide your reasoning.
-
-  Example Output:
-  Prioritized Tasks:
-  1. Task 1
-  2. Task 2
-  ...
-
-  Reasoning: Explanation of why the tasks were prioritized in this order.
+  Your response should include the prioritized list of tasks and a clear, encouraging reasoning for why this order is effective for their regenerative journey. Think about which tasks build on each other or provide the biggest impact for the least effort to get them started.
 `,
 });
 
