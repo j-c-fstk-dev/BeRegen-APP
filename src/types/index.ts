@@ -1,10 +1,15 @@
+'use client';
 import type { Timestamp } from 'firebase/firestore';
 
 export type Task = {
   id: string;
-  content: string;
+  title: string;
+  content: string; // Used for description
   completed: boolean;
   createdAt?: Date | Timestamp;
+  dueDate?: Date | Timestamp | null;
+  priority?: 'low' | 'medium' | 'high';
+  tags?: string[];
   habitId?: string;
 };
 

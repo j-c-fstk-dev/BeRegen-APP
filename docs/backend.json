@@ -107,7 +107,7 @@
           "type": "string",
           "description": "Title of the task."
         },
-        "description": {
+        "content": {
           "type": "string",
           "description": "Detailed description of the task."
         },
@@ -119,6 +119,18 @@
         "completed": {
           "type": "boolean",
           "description": "Indicates whether the task has been completed."
+        },
+        "priority": {
+            "type": "string",
+            "description": "Priority of the task.",
+            "enum": ["low", "medium", "high"]
+        },
+        "tags": {
+            "type": "array",
+            "description": "A list of tags associated with the task.",
+            "items": {
+                "type": "string"
+            }
         },
         "createdAt": {
           "type": "string",
