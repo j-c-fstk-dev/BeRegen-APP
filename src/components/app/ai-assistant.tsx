@@ -1,0 +1,142 @@
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Wand2, Loader2, Sparkles } from 'lucide-react';
+import type { Task, Habit } from '@/types';
+import { prioritizeTasksWithAI } from '@/ai/flows/prioritize-tasks-with-ai';
+import { analyzeHabitPatterns } from '@/ai/flows/analyze-habit-patterns';
+import { suggestRegenerativeTasks } from '@/ai/flows/suggest-regenerative-tasks';
+import { useToast } from '@/hooks/use-toast';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+
+interface AiAssistantProps {
+  tasks: Task[];
+  habits: Habit[];
+}
+
+type AIResult = {
+    title: string;
+    content: React.ReactNode;
+}
+
+export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [result, setResult] = useState<AIResult | null>(null);
+  const { toast } = useToast();
+
+  const handlePrioritize = async () => {
+    setIsLoading(true);
+    setResult(null);
+    try {
+      const response = await prioritizeTasksWithAI({
+        tasks: tasks.filter(t => !t.completed).map(t => t.content),
+        context: 'User wants to focus on impactful actions for the planet and their well-being.',
+        goals: 'Balance personal productivity with regenerative living.',
+      });
+      setResult({
+        title: "AI Task Prioritization",
+        content: (
+            <div>
+                <h4 className="font-semibold mb-2">Prioritized Tasks:</h4>
+                <ul className="list-decimal list-inside space-y-1 mb-4">
+                    {response.prioritizedTasks.map((task, index) => <li key={index}>{task}</li>)}
+                </ul>
+                <h4 className="font-semibold mb-2">Reasoning:</h4>
+                <p className="text-sm text-muted-foreground">{response.reasoning}</p>
+            </div>
+        )
+      });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'AI Error', description: 'Could not prioritize tasks.' });
+    }
+    setIsLoading(false);
+  };
+
+  const handleAnalyze = async () => {
+    setIsLoading(true);
+    setResult(null);
+    try {
+      const response = await analyzeHabitPatterns({
+        habits: JSON.stringify(habits, null, 2),
+      });
+      setResult({
+        title: "AI Habit Analysis",
+        content: <p className="text-sm text-muted-foreground whitespace-pre-wrap">{response.insights}</p>
+      });
+    } catch (error) {
+       toast({ variant: 'destructive', title: 'AI Error', description: 'Could not analyze habits.' });
+    }
+    setIsLoading(false);
+  };
+
+  const handleSuggest = async () => {
+    setIsLoading(true);
+    setResult(null);
+    try {
+        const response = await suggestRegenerativeTasks({
+            habits: "User has habits in environmental, social and personal categories. They are feeling balanced.",
+            mood: "Balanced",
+        });
+        setResult({
+            title: "AI Regenerative Suggestions",
+            content: (
+                 <ul className="list-disc list-inside space-y-2">
+                    {response.tasks.map((task, index) => <li key={index} className="text-sm text-muted-foreground">{task}</li>)}
+                </ul>
+            )
+        })
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'AI Error', description: 'Could not suggest tasks.' });
+    }
+    setIsLoading(false);
+  };
+
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="font-headline text-2xl flex items-center gap-2">
+          <Wand2 className="h-6 w-6 text-primary"/>
+          AI Companion
+        </CardTitle>
+        <CardDescription>Your symbiotic partner for a regenerative life.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Accordion type="single" collapsible className="w-full">
+          <AccordionItem value="item-1">
+            <AccordionTrigger>AI Actions</AccordionTrigger>
+            <AccordionContent className="flex flex-col gap-2 pt-2">
+               <Button onClick={handlePrioritize} disabled={isLoading} className="w-full justify-start">
+                <Sparkles className="mr-2 h-4 w-4" /> Prioritize My Tasks
+              </Button>
+              <Button onClick={handleAnalyze} disabled={isLoading} className="w-full justify-start">
+                <Sparkles className="mr-2 h-4 w-4" /> Analyze My Habits
+              </Button>
+               <Button onClick={handleSuggest} disabled={isLoading} className="w-full justify-start">
+                <Sparkles className="mr-2 h-4 w-4" /> Suggest New Tasks
+              </Button>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+        
+        {isLoading && (
+          <div className="flex items-center justify-center p-8">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        )}
+        {result && (
+          <Card className="bg-secondary/50">
+            <CardHeader>
+                <CardTitle className="text-lg">{result.title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                {result.content}
+            </CardContent>
+          </Card>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
