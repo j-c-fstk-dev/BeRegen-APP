@@ -3,17 +3,15 @@
 import { useState } from 'react';
 import type { Task } from '@/types';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { PlusCircle, MoreVertical, Edit, Trash2, Loader2 } from 'lucide-react';
+import { MoreVertical, Edit, Trash2, Calendar as CalendarIcon, Tag, Flag } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
-  DialogClose,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,45 +22,59 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '../ui/scroll-area';
-import { useAuth, useFirestore, useUser } from '@/firebase';
-import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { setDocumentNonBlocking, addDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useUser, useFirestore } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
+import { addDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '../ui/skeleton';
+import { Textarea } from '../ui/textarea';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { Calendar } from '../ui/calendar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 interface TaskListProps {
   tasks: Task[];
   isLoading: boolean;
 }
 
+const priorityMap: Record<NonNullable<Task['priority']>, { label: string, color: string }> = {
+    low: { label: 'Low', color: 'text-gray-500' },
+    medium: { label: 'Medium', color: 'text-yellow-500' },
+    high: { label: 'High', color: 'text-red-500' },
+};
+
 export default function TaskList({ tasks, isLoading }: TaskListProps) {
-  const [taskContent, setTaskContent] = useState('');
+  const [newTaskTitle, setNewTaskTitle] = useState('');
   const [editingTask, setEditingTask] = useState<Task | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
   const { user } = useUser();
   const firestore = useFirestore();
 
   const handleAddTask = async () => {
-    if (taskContent.trim() && user) {
+    if (newTaskTitle.trim() && user) {
       const tasksCollection = collection(firestore, 'users', user.uid, 'tasks');
-      const newTask = {
-        content: taskContent,
+      const newTask: Partial<Task> = {
+        title: newTaskTitle,
+        content: '',
         completed: false,
         createdAt: new Date(),
+        priority: 'medium',
+        dueDate: null,
+        tags: []
       };
       addDocumentNonBlocking(tasksCollection, newTask);
-      setTaskContent('');
-      setIsDialogOpen(false);
+      setNewTaskTitle('');
     }
   };
 
   const handleUpdateTask = async () => {
-    if (editingTask && taskContent.trim() && user) {
+    if (editingTask && user) {
         const taskRef = doc(firestore, 'users', user.uid, 'tasks', editingTask.id);
-        updateDocumentNonBlocking(taskRef, { content: taskContent });
+        updateDocumentNonBlocking(taskRef, editingTask);
+        setIsEditDialogOpen(false);
         setEditingTask(null);
-        setTaskContent('');
-        setIsDialogOpen(false);
     }
   };
 
@@ -82,64 +94,24 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
   
   const openEditDialog = (task: Task) => {
     setEditingTask(task);
-    setTaskContent(task.content);
-    setIsDialogOpen(true);
+    setIsEditDialogOpen(true);
   }
 
+  const sortedTasks = [...tasks].sort((a, b) => (a.completed ? 1 : -1) - (b.completed ? 1 : -1) || (a.createdAt as any) - (b.createdAt as any));
+
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
-          <CardTitle className="font-headline text-2xl">Task Manager</CardTitle>
-          <CardDescription>Organize your regenerative to-dos.</CardDescription>
-        </div>
-        <Dialog open={isDialogOpen} onOpenChange={(open) => {
-          setIsDialogOpen(open);
-          if (!open) {
-            setEditingTask(null);
-            setTaskContent('');
-          }
-        }}>
-          <DialogTrigger asChild>
-            <Button size="sm" onClick={() => setIsDialogOpen(true)}>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add Task
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{editingTask ? 'Edit Task' : 'Add a new task'}</DialogTitle>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="task-content" className="text-right">
-                  Task
-                </Label>
-                <Input
-                  id="task-content"
-                  value={taskContent}
-                  onChange={(e) => setTaskContent(e.target.value)}
-                  className="col-span-3"
-                  placeholder="e.g., Start a compost bin"
-                  onKeyDown={(e) => e.key === 'Enter' && (editingTask ? handleUpdateTask() : handleAddTask())}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-                <Button onClick={editingTask ? handleUpdateTask : handleAddTask}>
-                  {editingTask ? 'Save Changes' : 'Add Task'}
-                </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+    <Card className="flex flex-col h-full">
+      <CardHeader>
+        <CardTitle className="font-headline text-2xl">Task Manager</CardTitle>
+        <CardDescription>Organize your regenerative to-dos.</CardDescription>
       </CardHeader>
-      <CardContent>
-        <ScrollArea className="h-72">
+      <CardContent className="flex-grow">
+        <ScrollArea className="h-[20rem]">
           <div className="space-y-4 pr-4">
             {isLoading ? (
                 Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
-            ) : tasks.length > 0 ? (
-              tasks.map(task => (
+            ) : sortedTasks.length > 0 ? (
+              sortedTasks.map(task => (
                 <div
                   key={task.id}
                   className="flex items-center gap-4 rounded-lg border p-3"
@@ -148,16 +120,30 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
                     id={`task-${task.id}`}
                     checked={task.completed}
                     onCheckedChange={() => toggleTaskCompletion(task.id, task.completed)}
-                    aria-label={`Mark task "${task.content}" as ${task.completed ? 'incomplete' : 'complete'}`}
+                    aria-label={`Mark task "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`}
                   />
-                  <label
-                    htmlFor={`task-${task.id}`}
-                    className={`flex-1 text-sm font-medium leading-none ${
-                      task.completed ? 'text-muted-foreground line-through' : 'text-foreground'
-                    }`}
-                  >
-                    {task.content}
-                  </label>
+                  <div className="flex-1">
+                    <label
+                      htmlFor={`task-${task.id}`}
+                      className={cn("text-sm font-medium leading-none", task.completed && "text-muted-foreground line-through")}
+                    >
+                      {task.title}
+                    </label>
+                    <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
+                        {task.priority && (
+                            <div className={cn("flex items-center gap-1", priorityMap[task.priority].color)}>
+                                <Flag className="h-3 w-3" />
+                                <span>{priorityMap[task.priority].label}</span>
+                            </div>
+                        )}
+                        {task.dueDate && 'seconds' in task.dueDate && (
+                             <div className="flex items-center gap-1">
+                                <CalendarIcon className="h-3 w-3" />
+                                <span>{format(new Date((task.dueDate as any).seconds * 1000), 'MMM d')}</span>
+                            </div>
+                        )}
+                    </div>
+                  </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon" className="h-8 w-8">
@@ -167,7 +153,7 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => openEditDialog(task)}>
                           <Edit className="mr-2 h-4 w-4" />
-                          Edit
+                          Edit Details
                         </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => handleDeleteTask(task.id)} className="text-destructive">
                         <Trash2 className="mr-2 h-4 w-4" />
@@ -178,11 +164,103 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
                 </div>
               ))
             ) : (
-              <p className="text-center text-sm text-muted-foreground">No tasks yet. Add one to get started!</p>
+              <p className="text-center text-sm text-muted-foreground h-full flex items-center justify-center">No tasks yet. Add one below!</p>
             )}
           </div>
         </ScrollArea>
       </CardContent>
+      <CardFooter className="p-4 border-t">
+        <div className="flex w-full items-center gap-2">
+            <Input
+                id="new-task-title"
+                value={newTaskTitle}
+                onChange={(e) => setNewTaskTitle(e.target.value)}
+                className="flex-grow"
+                placeholder="Add a new task..."
+                onKeyDown={(e) => e.key === 'Enter' && handleAddTask()}
+            />
+            <Button onClick={handleAddTask} disabled={!newTaskTitle.trim()}>Add Task</Button>
+        </div>
+      </CardFooter>
+
+      {/* Edit Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Edit Task</DialogTitle>
+            </DialogHeader>
+            {editingTask && (
+                <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="edit-task-title">Task Title</Label>
+                        <Input
+                            id="edit-task-title"
+                            value={editingTask.title}
+                            onChange={(e) => setEditingTask({...editingTask, title: e.target.value})}
+                            className="col-span-3"
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="edit-task-description">Description</Label>
+                        <Textarea
+                            id="edit-task-description"
+                            value={editingTask.content}
+                            onChange={(e) => setEditingTask({...editingTask, content: e.target.value})}
+                            className="col-span-3"
+                            placeholder="Add more details..."
+                        />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                         <div className="grid gap-2">
+                            <Label>Due Date</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                <Button
+                                    variant={"outline"}
+                                    className={cn(
+                                    "justify-start text-left font-normal",
+                                    !editingTask.dueDate && "text-muted-foreground"
+                                    )}
+                                >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {editingTask.dueDate && 'seconds' in editingTask.dueDate ? format(new Date((editingTask.dueDate as any).seconds * 1000), "PPP") : <span>Pick a date</span>}
+                                </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0">
+                                <Calendar
+                                    mode="single"
+                                    selected={editingTask.dueDate && 'seconds' in editingTask.dueDate ? new Date((editingTask.dueDate as any).seconds * 1000) : undefined}
+                                    onSelect={(date) => setEditingTask({...editingTask, dueDate: date})}
+                                    initialFocus
+                                />
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>Priority</Label>
+                            <Select 
+                                value={editingTask.priority} 
+                                onValueChange={(p: Task['priority']) => setEditingTask({...editingTask, priority: p})}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select priority" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="low">Low</SelectItem>
+                                    <SelectItem value="medium">Medium</SelectItem>
+                                    <SelectItem value="high">High</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                </div>
+            )}
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
+                <Button onClick={handleUpdateTask}>Save Changes</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
     </Card>
   );
 }
