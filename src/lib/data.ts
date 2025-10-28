@@ -3,33 +3,33 @@ import type { Goal, Habit, Task } from '@/types';
 // This file now defines the STATIC structure of Goals and Habits.
 // The actual state (streaks, completion) is managed in Firestore.
 
-const initialTasks: Omit<Task, 'id' | 'createdAt' | 'completed'> & { habitId: string, taskId: string }[] = [
+const initialTasks: Omit<Task, 'id' | 'createdAt' | 'completed' | 'content' | 'dueDate' | 'priority' | 'tags'> & { habitId: string, taskId: string, title: string }[] = [
     // Environmental
-    { taskId: 'task-1', content: 'Use a reusable coffee cup', habitId: 'habit-1' },
-    { taskId: 'task-2', content: 'Use a reusable water bottle', habitId: 'habit-1' },
-    { taskId: 'task-3', content: 'Sort recycling properly', habitId: 'habit-1' },
+    { taskId: 'task-1', title: 'Use a reusable coffee cup', habitId: 'habit-1' },
+    { taskId: 'task-2', title: 'Use a reusable water bottle', habitId: 'habit-1' },
+    { taskId: 'task-3', title: 'Sort recycling properly', habitId: 'habit-1' },
 
-    { taskId: 'task-4', content: 'Eat a plant-based meal', habitId: 'habit-2' },
-    { taskId: 'task-5', content: 'Shop for local produce', habitId: 'habit-2' },
-    { taskId: 'task-6', content: 'Avoid food waste for one day', habitId: 'habit-2' },
+    { taskId: 'task-4', title: 'Eat a plant-based meal', habitId: 'habit-2' },
+    { taskId: 'task-5', title: 'Shop for local produce', habitId: 'habit-2' },
+    { taskId: 'task-6', title: 'Avoid food waste for one day', habitId: 'habit-2' },
     
     // Social
-    { taskId: 'task-7', content: 'Call a friend or family member', habitId: 'habit-3' },
-    { taskId: 'task-8', content: 'Perform a random act of kindness', habitId: 'habit-3' },
-    { taskId: 'task-9', content: 'Write a thank-you note', habitId: 'habit-3' },
+    { taskId: 'task-7', title: 'Call a friend or family member', habitId: 'habit-3' },
+    { taskId: 'task-8', title: 'Perform a random act of kindness', habitId: 'habit-3' },
+    { taskId: 'task-9', title: 'Write a thank-you note', habitId: 'habit-3' },
 
-    { taskId: 'task-10', content: 'Learn about a local community issue', habitId: 'habit-4' },
-    { taskId: 'task-11', content: 'Support a local business', habitId: 'habit-4' },
-    { taskId: 'task-12', content: 'Share a positive news story', habitId: 'habit-4' },
+    { taskId: 'task-10', title: 'Learn about a local community issue', habitId: 'habit-4' },
+    { taskId: 'task-11', title: 'Support a local business', habitId: 'habit-4' },
+    { taskId: 'task-12', title: 'Share a positive news story', habitId: 'habit-4' },
 
     // Personal
-    { taskId: 'task-13', content: '5-minute meditation', habitId: 'habit-5' },
-    { taskId: 'task-14', content: 'Mindful breathing exercise (2 mins)', habitId: 'habit-5' },
-    { taskId: 'task-15', content: 'Jot down one thing you\'re grateful for', habitId: 'habit-5' },
+    { taskId: 'task-13', title: '5-minute meditation', habitId: 'habit-5' },
+    { taskId: 'task-14', title: 'Mindful breathing exercise (2 mins)', habitId: 'habit-5' },
+    { taskId: 'task-15', title: 'Jot down one thing you\'re grateful for', habitId: 'habit-5' },
 
-    { taskId: 'task-16', content: 'Go for a 15-minute walk in nature', habitId: 'habit-6' },
-    { taskId: 'task-17', content: 'Digital detox for 1 hour before bed', habitId: 'habit-6' },
-    { taskId: 'task-18', content: 'Read a chapter of a book', habitId: 'habit-6' },
+    { taskId: 'task-16', title: 'Go for a 15-minute walk in nature', habitId: 'habit-6' },
+    { taskId: 'task-17', title: 'Digital detox for 1 hour before bed', habitId: 'habit-6' },
+    { taskId: 'task-18', title: 'Read a chapter of a book', habitId: 'habit-6' },
 ];
 
 
@@ -113,9 +113,14 @@ export const initialGoals: Omit<Goal, 'habits'> & { habits: Omit<Habit, 'tasks'>
 
 export const getInitialTasks = () => initialTasks.map(t => ({
     id: t.taskId,
-    content: t.content,
+    title: t.title,
+    content: '',
     completed: false,
-    habitId: t.habitId
+    habitId: t.habitId,
+    priority: 'medium',
+    tags: [],
+    dueDate: null,
+    createdAt: new Date(),
 }));
 
 export const getInitialHabits = () => initialHabits;

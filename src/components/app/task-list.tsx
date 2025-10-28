@@ -32,6 +32,7 @@ import { Calendar } from '../ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Badge } from '../ui/badge';
 
 interface TaskListProps {
   tasks: Task[];
@@ -72,7 +73,11 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
   const handleUpdateTask = async () => {
     if (editingTask && user) {
         const taskRef = doc(firestore, 'users', user.uid, 'tasks', editingTask.id);
-        updateDocumentNonBlocking(taskRef, editingTask);
+        const taskToUpdate = {...editingTask};
+        if (typeof taskToUpdate.tags === 'string') {
+          taskToUpdate.tags = (taskToUpdate.tags as string).split(',').map(tag => tag.trim()).filter(Boolean);
+        }
+        updateDocumentNonBlocking(taskRef, taskToUpdate);
         setIsEditDialogOpen(false);
         setEditingTask(null);
     }
@@ -114,22 +119,23 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
               sortedTasks.map(task => (
                 <div
                   key={task.id}
-                  className="flex items-center gap-4 rounded-lg border p-3"
+                  className="flex items-start gap-4 rounded-lg border p-3"
                 >
                   <Checkbox
                     id={`task-${task.id}`}
                     checked={task.completed}
                     onCheckedChange={() => toggleTaskCompletion(task.id, task.completed)}
                     aria-label={`Mark task "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`}
+                    className="mt-1"
                   />
                   <div className="flex-1">
                     <label
                       htmlFor={`task-${task.id}`}
-                      className={cn("text-sm font-medium leading-none", task.completed && "text-muted-foreground line-through")}
+                      className={cn("font-medium leading-none", task.completed && "text-muted-foreground line-through")}
                     >
                       {task.title}
                     </label>
-                    <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
+                    <div className="flex items-center flex-wrap gap-2 mt-2 text-xs text-muted-foreground">
                         {task.priority && (
                             <div className={cn("flex items-center gap-1", priorityMap[task.priority].color)}>
                                 <Flag className="h-3 w-3" />
@@ -142,11 +148,21 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
                                 <span>{format(new Date((task.dueDate as any).seconds * 1000), 'MMM d')}</span>
                             </div>
                         )}
+                         {task.tags && task.tags.length > 0 && (
+                            <div className="flex items-center gap-1">
+                                <Tag className="h-3 w-3" />
+                                <div className="flex items-center gap-1 flex-wrap">
+                                {task.tags.map(tag => (
+                                    <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
+                                ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
                         <MoreVertical className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -204,7 +220,7 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
                         <Label htmlFor="edit-task-description">Description</Label>
                         <Textarea
                             id="edit-task-description"
-                            value={editingTask.content}
+                            value={editingTask.content || ''}
                             onChange={(e) => setEditingTask({...editingTask, content: e.target.value})}
                             className="col-span-3"
                             placeholder="Add more details..."
@@ -252,6 +268,16 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
                                 </SelectContent>
                             </Select>
                         </div>
+                    </div>
+                     <div className="grid gap-2">
+                        <Label htmlFor="edit-task-tags">Tags</Label>
+                        <Input
+                            id="edit-task-tags"
+                            value={Array.isArray(editingTask.tags) ? editingTask.tags.join(', ') : ''}
+                            onChange={(e) => setEditingTask({...editingTask, tags: e.target.value.split(',').map(t => t.trim())})}
+                            className="col-span-3"
+                            placeholder="Add tags, separated by commas"
+                        />
                     </div>
                 </div>
             )}

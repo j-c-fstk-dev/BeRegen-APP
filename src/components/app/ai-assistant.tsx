@@ -36,7 +36,7 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
     setResult(null);
     try {
       const response = await prioritizeTasksWithAI({
-        tasks: tasks.filter(t => !t.completed).map(t => t.content),
+        tasks: tasks.filter(t => !t.completed).map(t => t.title),
         context: 'User wants to focus on impactful actions for the planet and their well-being.',
         goals: 'Balance personal productivity with regenerative living.',
       });
@@ -85,21 +85,21 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
         const response = await suggestRegenerativeTasks({
             habits: "User has habits in environmental, social and personal categories. They are feeling balanced.",
             mood: "Balanced",
-            existingTasks: tasks.map(t => t.content),
+            existingTasks: tasks.map(t => t.title),
         });
 
-        const handleAddTask = (taskContent: string) => {
+        const handleAddTask = (taskTitle: string) => {
           if(!user) return;
           const tasksCollection = collection(firestore, 'users', user.uid, 'tasks');
-          const newTask: Omit<Task, 'id'> = {
-            content: taskContent,
+          const newTask: Partial<Task> = {
+            title: taskTitle,
             completed: false,
             createdAt: new Date(),
           };
           addDocumentNonBlocking(tasksCollection, newTask);
           toast({
             title: 'Task Added',
-            description: `"${taskContent}" has been added to your list.`,
+            description: `"${taskTitle}" has been added to your list.`,
           });
         };
 
