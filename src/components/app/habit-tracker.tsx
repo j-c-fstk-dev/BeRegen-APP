@@ -29,16 +29,17 @@ export default function HabitTracker({ habits, tasks, isLoading }: HabitTrackerP
   const { user } = useUser();
   const firestore = useFirestore();
 
-  const handleToggleTask = (habit: Habit, taskId: string, completed: boolean) => {
+  const handleToggleTask = (habit: Habit, taskId: string, currentStatus: Task['status']) => {
     if (!user) return;
   
     const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
-    updateDocumentNonBlocking(taskRef, { completed: !completed });
+    const newStatus = currentStatus === 'Done' ? 'Todo' : 'Done';
+    updateDocumentNonBlocking(taskRef, { status: newStatus });
   
     // After updating the task, we check the habit status
     const habitTasks = tasks.filter(t => habit.taskIds?.includes(t.id));
-    const toggledTasks = habitTasks.map(t => t.id === taskId ? {...t, completed: !completed} : t);
-    const allTasksCompleted = toggledTasks.every(t => t.completed);
+    const toggledTasks = habitTasks.map(t => t.id === taskId ? {...t, status: newStatus} : t);
+    const allTasksCompleted = toggledTasks.every(t => t.status === 'Done');
     
     const habitRef = doc(firestore, 'users', user.uid, 'habits', habit.id);
     let newStreak = habit.streak;
@@ -99,18 +100,18 @@ export default function HabitTracker({ habits, tasks, isLoading }: HabitTrackerP
                 {habitTasks.map(task => (
                    <div key={task.id} className="flex items-center gap-3">
                     <Checkbox
-                      id={`task-${task.id}`}
-                      checked={task.completed}
-                      onCheckedChange={() => handleToggleTask(habit, task.id, task.completed)}
-                      aria-label={`Mark task "${task.content}" as ${task.completed ? 'incomplete' : 'complete'}`}
+                      id={`task-habit-${task.id}`}
+                      checked={task.status === 'Done'}
+                      onCheckedChange={() => handleToggleTask(habit, task.id, task.status)}
+                      aria-label={`Mark task "${task.content || task.title}" as ${task.status === 'Done' ? 'incomplete' : 'complete'}`}
                     />
                     <label
-                      htmlFor={`task-${task.id}`}
+                      htmlFor={`task-habit-${task.id}`}
                       className={`flex-1 text-sm font-medium leading-none ${
-                        task.completed ? 'text-muted-foreground line-through' : 'text-foreground'
+                        task.status === 'Done' ? 'text-muted-foreground line-through' : 'text-foreground'
                       }`}
                     >
-                      {task.content}
+                      {task.content || task.title}
                     </label>
                   </div>
                 ))}

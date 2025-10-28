@@ -119,7 +119,7 @@ export default function GoalsPage() {
 }
 
 function HabitDetail({ habit }: { habit: Habit }) {
-  const allTasksCompleted = habit.tasks.every(task => task.completed);
+  const allTasksCompleted = habit.tasks.every(task => task.status === 'Done');
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-4">
@@ -143,9 +143,9 @@ function HabitDetail({ habit }: { habit: Habit }) {
         <ul className="space-y-2">
           {habit.tasks.map(task => (
             <li key={task.id} className="flex items-center gap-3">
-              {task.completed ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
-              <span className={cn("text-sm", task.completed && "line-through text-muted-foreground")}>
-                {task.content}
+              {task.status === 'Done' ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
+              <span className={cn("text-sm", task.status === 'Done' && "line-through text-muted-foreground")}>
+                {task.content || task.title}
               </span>
             </li>
           ))}
