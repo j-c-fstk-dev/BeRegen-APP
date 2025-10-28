@@ -104,7 +104,7 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
         <CardDescription>Your symbiotic partner for a regenerative life.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <Accordion type="single" collapsible className="w-full">
+        <Accordion type="single" collapsible className="w-full" defaultValue="item-1">
           <AccordionItem value="item-1">
             <AccordionTrigger>AI Actions</AccordionTrigger>
             <AccordionContent className="flex flex-col gap-2 pt-2">

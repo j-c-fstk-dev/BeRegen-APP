@@ -14,13 +14,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { LogoIcon } from '../icons/logo-icon';
 import { LifeBuoy, LogOut, Settings, User } from 'lucide-react';
+import Link from 'next/link';
 
 export default function AppHeader() {
   const userAvatar = PlaceHolderImages.find(img => img.id === 'user-avatar-1');
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur md:px-6">
-      <div className="flex items-center gap-2">
+      <Link href="/" className="flex items-center gap-2">
         <LogoIcon className="h-8 w-8 text-primary" />
         <div className="flex flex-col">
           <h1 className="font-headline text-xl font-semibold tracking-tight text-primary">
@@ -28,7 +29,7 @@ export default function AppHeader() {
           </h1>
           <p className="text-xs text-muted-foreground">Regenere sua vida, regenere o planeta.</p>
         </div>
-      </div>
+      </Link>
       <div className="ml-auto">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
