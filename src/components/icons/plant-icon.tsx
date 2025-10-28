@@ -13,46 +13,66 @@ export function PlantIcon({ isBlooming = false, className, ...props }: PlantIcon
       className={cn("transition-all duration-1000", className)}
       {...props}
     >
-      <g opacity={isBlooming ? 1 : 0.3}>
-        {/* Stem */}
-        <path
-          d="M50 95V40"
-          stroke="hsl(var(--primary))"
-          strokeWidth="4"
-          className="transition-all duration-1000"
-          strokeLinecap="round"
-        />
-        {/* Leaves */}
-        <path
-          d="M50 65C40 60 35 50 35 45"
+      {/* Stem and basic leaves (visible for both states) */}
+      <path
+        d="M50 95V40"
+        stroke="hsl(var(--primary))"
+        strokeWidth="4"
+        strokeLinecap="round"
+        className="transition-colors duration-500"
+      />
+       <path
+          d={`M50 80 C40 75 35 65 35 60`}
           fill="none"
           stroke="hsl(var(--primary))"
           strokeWidth="3"
           strokeLinecap="round"
+          className="transition-colors duration-500"
         />
         <path
-          d="M50 65C60 60 65 50 65 45"
+          d={`M50 80 C60 75 65 65 65 60`}
           fill="none"
           stroke="hsl(var(--primary))"
           strokeWidth="3"
           strokeLinecap="round"
+          className="transition-colors duration-500"
         />
-        <path
-          d="M50 50C42 47 40 40 40 35"
+
+      {/* Sprout state */}
+      <g opacity={isBlooming ? 0 : 1} className="transition-opacity duration-500">
+         <path
+          d="M50 60C45 57 42 50 42 45"
           fill="none"
-          stroke="hsl(var(--primary))"
-          strokeWidth="3"
+          stroke="hsl(var(--muted-foreground))"
+          strokeWidth="2.5"
           strokeLinecap="round"
         />
          <path
-          d="M50 50C58 47 60 40 60 35"
+          d="M50 60C55 57 58 50 58 45"
           fill="none"
-          stroke="hsl(var(--primary))"
-          strokeWidth="3"
+          stroke="hsl(var(--muted-foreground))"
+          strokeWidth="2.5"
           strokeLinecap="round"
         />
-        {/* Flower */}
-        <g transform={`scale(${isBlooming ? 1 : 0.5}) translate(${isBlooming ? '0,0' : '50,40'})`} className="origin-center transition-transform duration-1000" style={{transformBox: 'fill-box', transformOrigin: '50% 40%'}}>
+      </g>
+      
+      {/* Blooming state */}
+      <g transform={`scale(${isBlooming ? 1 : 0.4})`} className="origin-center transition-transform duration-1000" style={{transformBox: 'fill-box', transformOrigin: '50% 40%'}}>
+        <g opacity={isBlooming ? 1 : 0}>
+           <path
+            d="M50 50C42 47 40 40 40 35"
+            fill="none"
+            stroke="hsl(var(--primary))"
+            strokeWidth="3"
+            strokeLinecap="round"
+            />
+            <path
+            d="M50 50C58 47 60 40 60 35"
+            fill="none"
+            stroke="hsl(var(--primary))"
+            strokeWidth="3"
+            strokeLinecap="round"
+            />
             <circle cx="50" cy="25" r="10" fill="hsl(var(--accent))" />
             <circle cx="50" cy="25" r="5" fill="hsl(var(--background))" />
             <circle cx="40" cy="18" r="8" fill="hsl(var(--primary))" opacity="0.8" />
