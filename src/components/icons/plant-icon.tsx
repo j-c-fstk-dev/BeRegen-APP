@@ -39,7 +39,7 @@ export function PlantIcon({ isBlooming = false, className, ...props }: PlantIcon
         />
 
       {/* Sprout state */}
-      <g opacity={isBlooming ? 0 : 1} className="transition-opacity duration-500">
+      <g opacity={isBlooming ? 0 : 1} className="transition-opacity duration-500" style={{transformBox: 'fill-box', transformOrigin: '50% 100%'}}>
          <path
           d="M50 60C45 57 42 50 42 45"
           fill="none"
@@ -58,7 +58,7 @@ export function PlantIcon({ isBlooming = false, className, ...props }: PlantIcon
       
       {/* Blooming state */}
       <g transform={`scale(${isBlooming ? 1 : 0.4})`} className="origin-center transition-transform duration-1000" style={{transformBox: 'fill-box', transformOrigin: '50% 40%'}}>
-        <g opacity={isBlooming ? 1 : 0}>
+        <g opacity={isBlooming ? 1 : 0} className="transition-opacity duration-500 delay-300">
            <path
             d="M50 50C42 47 40 40 40 35"
             fill="none"

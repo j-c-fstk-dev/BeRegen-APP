@@ -30,10 +30,6 @@ export default function DashboardPage() {
   const { data: habits, isLoading: isLoadingHabits } = useCollection<Habit>(habitsQuery);
 
 
-  const completedTasksCount = useMemo(() => tasks?.filter(task => task.completed).length ?? 0, [tasks]);
-  const totalTasksCount = tasks?.length ?? 0;
-  const gardenProgress = totalTasksCount > 0 ? (completedTasksCount / totalTasksCount) * 100 : 0;
-
   return (
     <>
       <div className="md:col-span-12">
@@ -46,7 +42,7 @@ export default function DashboardPage() {
             <CardTitle className="font-headline text-2xl">Jardim da Vida</CardTitle>
           </CardHeader>
           <CardContent>
-            <LifeGarden progress={gardenProgress} />
+            <LifeGarden habits={habits || []} tasks={tasks || []} />
           </CardContent>
         </Card>
          <Card>
