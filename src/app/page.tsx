@@ -1,15 +1,13 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { Task } from '@/types';
-import { initialTasks } from '@/lib/data';
+import type { Task, Goal, Habit } from '@/types';
+import { initialGoals, initialTasks, initialHabits } from '@/lib/data';
 import LifeGarden from '@/components/app/life-garden';
 import MoodSlider from '@/components/app/mood-slider';
 import TaskList from '@/components/app/task-list';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useState } from 'react';
-import { initialHabits } from '@/lib/data';
-import type { Habit } from '@/types';
 import HabitTracker from '@/components/app/habit-tracker';
 
 export default function DashboardPage() {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Wand2, Loader2, Sparkles } from 'lucide-react';
-import type { Task, Habit } from '@/types';
+import type { Task, Habit, Goal } from '@/types';
 import { prioritizeTasksWithAI } from '@/ai/flows/prioritize-tasks-with-ai';
 import { analyzeHabitPatterns } from '@/ai/flows/analyze-habit-patterns';
 import { suggestRegenerativeTasks } from '@/ai/flows/suggest-regenerative-tasks';
