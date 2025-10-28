@@ -9,20 +9,28 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import type { HabitCategory } from '@/types';
+
+const TaskSuggestionSchema = z.object({
+  content: z.string().describe('The specific, actionable content of the task.'),
+  category: z.enum(['Environmental', 'Social', 'Personal']).describe('The category of the task.'),
+});
 
 const SuggestRegenerativeTasksInputSchema = z.object({
   habits: z
     .string()
     .describe('A description of the users current habits and daily routine.'),
   mood: z.string().describe('The current mood of the user.'),
+  existingTasks: z.array(z.string()).describe('A list of tasks the user already has.'),
 });
 export type SuggestRegenerativeTasksInput = z.infer<typeof SuggestRegenerativeTasksInputSchema>;
 
 const SuggestRegenerativeTasksOutputSchema = z.object({
+  reasoning: z.string().describe('A brief, encouraging explanation for why these tasks are being suggested.'),
   tasks: z
-    .array(z.string())
+    .array(TaskSuggestionSchema)
     .describe(
-      'A list of regenerative tasks the user can incorporate into their day, categorized as environmental, social, or personal well-being.'
+      'A list of new, unique regenerative tasks the user can incorporate into their day, categorized as environmental, social, or personal well-being. Do not suggest tasks that are already in the existing tasks list.'
     ),
 });
 export type SuggestRegenerativeTasksOutput = z.infer<typeof SuggestRegenerativeTasksOutputSchema>;
@@ -37,16 +45,20 @@ const prompt = ai.definePrompt({
   name: 'suggestRegenerativeTasksPrompt',
   input: {schema: SuggestRegenerativeTasksInputSchema},
   output: {schema: SuggestRegenerativeTasksOutputSchema},
-  prompt: `You are a helpful AI assistant designed to suggest regenerative tasks to users based on their habits and mood.
+  prompt: `You are a helpful and encouraging AI assistant designed to suggest regenerative tasks to users based on their habits, mood, and existing tasks.
 
-Analyze the user's habits and suggest small, regenerative tasks they can easily incorporate into their day to promote environmental, social, and personal well-being.
+Analyze the user's habits and mood to suggest 2-3 small, new, and unique regenerative tasks they can easily incorporate into their day. The goal is to promote environmental, social, and personal well-being without overwhelming them.
 
-Consider the user's mood when suggesting tasks. If the user is in a calm mood, suggest tasks that are relaxing and peaceful. If the user is in an energetic mood, suggest tasks that are active and engaging.
+-   **Do not** suggest tasks that are similar to these existing tasks: {{#each existingTasks}}"{{this}}", {{/each}}.
+-   Consider the user's mood. If they are calm, suggest relaxing tasks. If energetic, suggest more active tasks.
+-   Provide a brief, positive reasoning for your suggestions.
+-   Categorize each task as 'Environmental', 'Social', or 'Personal'.
 
-Habits: {{{habits}}}
-Mood: {{{mood}}}
+User's Habits & Context: {{{habits}}}
+User's Mood: {{{mood}}}
 
-Tasks:`,
+Generate your suggestions based on this information.
+`,
 });
 
 const suggestRegenerativeTasksFlow = ai.defineFlow(
