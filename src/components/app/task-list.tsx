@@ -1,11 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { Task } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { MoreVertical, Edit, Trash2, Calendar as CalendarIcon, Tag, Flag } from 'lucide-react';
+import { MoreVertical, Edit, Trash2, Calendar as CalendarIcon, Tag, Flag, LayoutGrid, List } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -33,22 +32,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Badge } from '../ui/badge';
+import TaskListItem from './task-list-item';
+import TaskGridItem from './task-grid-item';
 
 interface TaskListProps {
   tasks: Task[];
   isLoading: boolean;
 }
 
-const priorityMap: Record<NonNullable<Task['priority']>, { label: string, color: string }> = {
-    low: { label: 'Low', color: 'text-gray-500' },
-    medium: { label: 'Medium', color: 'text-yellow-500' },
-    high: { label: 'High', color: 'text-red-500' },
-};
-
 export default function TaskList({ tasks, isLoading }: TaskListProps) {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const { user } = useUser();
   const firestore = useFirestore();
@@ -102,87 +99,69 @@ export default function TaskList({ tasks, isLoading }: TaskListProps) {
     setIsEditDialogOpen(true);
   }
 
-  const sortedTasks = [...tasks].sort((a, b) => (a.completed ? 1 : -1) - (b.completed ? 1 : -1) || (a.createdAt as any) - (b.createdAt as any));
+  const filteredAndSortedTasks = useMemo(() => {
+    const filtered = tasks.filter(task => 
+      task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (task.tags && task.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase())))
+    );
+    return filtered.sort((a, b) => (a.completed ? 1 : -1) - (b.completed ? 1 : -1) || (a.createdAt as any) - (b.createdAt as any));
+  }, [tasks, searchQuery]);
+  
+  const taskActions = {
+    toggleTaskCompletion,
+    openEditDialog,
+    handleDeleteTask,
+  };
+
 
   return (
     <Card className="flex flex-col h-full">
       <CardHeader>
-        <CardTitle className="font-headline text-2xl">Task Manager</CardTitle>
-        <CardDescription>Organize your regenerative to-dos.</CardDescription>
+        <div className="flex items-center justify-between">
+            <div>
+                <CardTitle className="font-headline text-2xl">Task Manager</CardTitle>
+                <CardDescription>Organize your regenerative to-dos.</CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+                <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setViewMode('list')}>
+                    <List className="h-4 w-4" />
+                </Button>
+                <Button variant={viewMode === 'grid' ? 'secondary' : 'ghost'} size="icon" onClick={() => setViewMode('grid')}>
+                    <LayoutGrid className="h-4 w-4" />
+                </Button>
+            </div>
+        </div>
+        <div className="mt-4">
+            <Input 
+                placeholder="Search tasks or tags..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+            />
+        </div>
       </CardHeader>
       <CardContent className="flex-grow">
         <ScrollArea className="h-[20rem]">
-          <div className="space-y-4 pr-4">
-            {isLoading ? (
-                Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
-            ) : sortedTasks.length > 0 ? (
-              sortedTasks.map(task => (
-                <div
-                  key={task.id}
-                  className="flex items-start gap-4 rounded-lg border p-3"
-                >
-                  <Checkbox
-                    id={`task-${task.id}`}
-                    checked={task.completed}
-                    onCheckedChange={() => toggleTaskCompletion(task.id, task.completed)}
-                    aria-label={`Mark task "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <label
-                      htmlFor={`task-${task.id}`}
-                      className={cn("font-medium leading-none", task.completed && "text-muted-foreground line-through")}
-                    >
-                      {task.title}
-                    </label>
-                    <div className="flex items-center flex-wrap gap-2 mt-2 text-xs text-muted-foreground">
-                        {task.priority && (
-                            <div className={cn("flex items-center gap-1", priorityMap[task.priority].color)}>
-                                <Flag className="h-3 w-3" />
-                                <span>{priorityMap[task.priority].label}</span>
-                            </div>
-                        )}
-                        {task.dueDate && 'seconds' in task.dueDate && (
-                             <div className="flex items-center gap-1">
-                                <CalendarIcon className="h-3 w-3" />
-                                <span>{format(new Date((task.dueDate as any).seconds * 1000), 'MMM d')}</span>
-                            </div>
-                        )}
-                         {task.tags && task.tags.length > 0 && (
-                            <div className="flex items-center gap-1">
-                                <Tag className="h-3 w-3" />
-                                <div className="flex items-center gap-1 flex-wrap">
-                                {task.tags.map(tag => (
-                                    <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
-                                ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                  </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => openEditDialog(task)}>
-                          <Edit className="mr-2 h-4 w-4" />
-                          Edit Details
-                        </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleDeleteTask(task.id)} className="text-destructive">
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+           {isLoading ? (
+             <div className="space-y-4 pr-4">
+               {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+             </div>
+           ) : filteredAndSortedTasks.length > 0 ? (
+             viewMode === 'list' ? (
+                <div className="space-y-4 pr-4">
+                    {filteredAndSortedTasks.map(task => (
+                        <TaskListItem key={task.id} task={task} actions={taskActions} />
+                    ))}
                 </div>
-              ))
-            ) : (
-              <p className="text-center text-sm text-muted-foreground h-full flex items-center justify-center">No tasks yet. Add one below!</p>
-            )}
-          </div>
+             ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pr-4">
+                     {filteredAndSortedTasks.map(task => (
+                        <TaskGridItem key={task.id} task={task} actions={taskActions} />
+                    ))}
+                </div>
+             )
+           ) : (
+             <p className="text-center text-sm text-muted-foreground h-full flex items-center justify-center">No tasks found. Add one below!</p>
+           )}
         </ScrollArea>
       </CardContent>
       <CardFooter className="p-4 border-t">
