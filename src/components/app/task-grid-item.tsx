@@ -4,7 +4,7 @@ import type { Task } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { MoreVertical, Edit, Trash2, Calendar as CalendarIcon, Tag, Flag } from 'lucide-react';
+import { MoreVertical, Edit, Trash2, Calendar, Tag, Flag } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,29 +19,30 @@ import { priorityMap } from '@/lib/priority-map';
 interface TaskGridItemProps {
   task: Task;
   actions: {
-    toggleTaskCompletion: (id: string, status: boolean) => void;
+    toggleTaskStatus: (task: Task) => void;
     openEditDialog: (task: Task) => void;
     handleDeleteTask: (id: string) => void;
   };
 }
 
 export default function TaskGridItem({ task, actions }: TaskGridItemProps) {
-    const { toggleTaskCompletion, openEditDialog, handleDeleteTask } = actions;
+    const { toggleTaskStatus, openEditDialog, handleDeleteTask } = actions;
+    const isDone = task.status === 'Done';
     return (
-        <Card className={cn("flex flex-col", task.completed && "bg-card/50 dark:bg-card/20")}>
+        <Card className={cn("flex flex-col", isDone && "bg-card/50 dark:bg-card/20")}>
             <CardHeader className="flex-row items-start justify-between gap-4 pb-2">
                  <div className="flex items-start gap-3">
                     <Checkbox
                         id={`task-grid-${task.id}`}
-                        checked={task.completed}
-                        onCheckedChange={() => toggleTaskCompletion(task.id, task.completed)}
-                        aria-label={`Mark task "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`}
+                        checked={isDone}
+                        onCheckedChange={() => toggleTaskStatus(task)}
+                        aria-label={`Mark task "${task.title}" as ${isDone ? 'incomplete' : 'complete'}`}
                         className="mt-1"
                     />
                     <div className="flex-1">
                         <label
                             htmlFor={`task-grid-${task.id}`}
-                            className={cn("font-medium leading-none", task.completed && "text-muted-foreground line-through")}
+                            className={cn("font-medium leading-none", isDone && "text-muted-foreground line-through")}
                         >
                             {task.title}
                         </label>
@@ -76,7 +77,7 @@ export default function TaskGridItem({ task, actions }: TaskGridItemProps) {
                     )}
                     {task.dueDate && 'seconds' in task.dueDate && (
                         <div className="flex items-center gap-2">
-                            <CalendarIcon className="h-3 w-3" />
+                            <Calendar className="h-3 w-3" />
                             <span>{format(new Date((task.dueDate as any).seconds * 1000), 'MMM d, yyyy')}</span>
                         </div>
                     )}

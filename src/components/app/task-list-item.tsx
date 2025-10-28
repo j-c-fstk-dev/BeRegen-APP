@@ -3,7 +3,7 @@
 import type { Task } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { MoreVertical, Edit, Trash2, Calendar as CalendarIcon, Tag, Flag } from 'lucide-react';
+import { MoreVertical, Edit, Trash2, Calendar, Tag, Flag } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,14 +19,15 @@ import { priorityMap } from '@/lib/priority-map';
 interface TaskListItemProps {
   task: Task;
   actions: {
-    toggleTaskCompletion: (id: string, status: boolean) => void;
+    toggleTaskStatus: (task: Task) => void;
     openEditDialog: (task: Task) => void;
     handleDeleteTask: (id: string) => void;
   };
 }
 
 export default function TaskListItem({ task, actions }: TaskListItemProps) {
-    const { toggleTaskCompletion, openEditDialog, handleDeleteTask } = actions;
+    const { toggleTaskStatus, openEditDialog, handleDeleteTask } = actions;
+    const isDone = task.status === 'Done';
     return (
         <div
             key={task.id}
@@ -34,15 +35,15 @@ export default function TaskListItem({ task, actions }: TaskListItemProps) {
         >
             <Checkbox
             id={`task-list-${task.id}`}
-            checked={task.completed}
-            onCheckedChange={() => toggleTaskCompletion(task.id, task.completed)}
-            aria-label={`Mark task "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`}
+            checked={isDone}
+            onCheckedChange={() => toggleTaskStatus(task)}
+            aria-label={`Mark task "${task.title}" as ${isDone ? 'incomplete' : 'complete'}`}
             className="mt-1"
             />
             <div className="flex-1">
             <label
                 htmlFor={`task-list-${task.id}`}
-                className={cn("font-medium leading-none", task.completed && "text-muted-foreground line-through")}
+                className={cn("font-medium leading-none", isDone && "text-muted-foreground line-through")}
             >
                 {task.title}
             </label>
@@ -55,7 +56,7 @@ export default function TaskListItem({ task, actions }: TaskListItemProps) {
                 )}
                 {task.dueDate && 'seconds' in task.dueDate && (
                         <div className="flex items-center gap-1">
-                        <CalendarIcon className="h-3 w-3" />
+                        <Calendar className="h-3 w-3" />
                         <span>{format(new Date((task.dueDate as any).seconds * 1000), 'MMM d')}</span>
                     </div>
                 )}
