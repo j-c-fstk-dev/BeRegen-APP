@@ -9,7 +9,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import type { HabitCategory } from '@/types';
 
 const TaskSuggestionSchema = z.object({
   content: z.string().describe('The specific, actionable content of the task.'),
@@ -30,7 +29,7 @@ const SuggestRegenerativeTasksOutputSchema = z.object({
   tasks: z
     .array(TaskSuggestionSchema)
     .describe(
-      'A list of new, unique regenerative tasks the user can incorporate into their day, categorized as environmental, social, or personal well-being. Do not suggest tasks that are already in the existing tasks list.'
+      'A list of 2-3 new, unique regenerative tasks the user can incorporate into their day, categorized as environmental, social, or personal well-being. Do not suggest tasks that are already in the existing tasks list.'
     ),
 });
 export type SuggestRegenerativeTasksOutput = z.infer<typeof SuggestRegenerativeTasksOutputSchema>;
@@ -56,6 +55,7 @@ Analyze the user's habits and mood to suggest 2-3 small, new, and unique regener
 
 User's Habits & Context: {{{habits}}}
 User's Mood: {{{mood}}}
+Existing Tasks: {{#each existingTasks}}"{{this}}" {{/each}}
 
 Generate your suggestions based on this information.
 `,

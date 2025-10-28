@@ -91,7 +91,7 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
         const handleAddTask = (taskContent: string) => {
           if(!user) return;
           const tasksCollection = collection(firestore, 'users', user.uid, 'tasks');
-          const newTask = {
+          const newTask: Omit<Task, 'id'> = {
             content: taskContent,
             completed: false,
             createdAt: new Date(),
