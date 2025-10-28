@@ -1,139 +1,160 @@
 /**
- * @fileoverview Firestore Security Rules for BeRegen App
+ * @fileoverview Firestore Security Rules for the BeRegen app.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for all data. Each user has complete control over their own data tree.
+ * This ruleset enforces a strict user-ownership model. Users can only create, read, update, and delete data associated with their own user ID.
  *
  * Data Structure:
- * All data is nested under /users/{userId}, including profiles, tasks, and habits.  This path-based ownership simplifies security rules.
+ * All user-specific data (profiles, tasks, habits) is nested under /users/{userId}.
  *
  * Key Security Decisions:
- * - Users can only access their own data.
- * - Listing other users is disallowed.
- * - All write operations are validated against the authenticated user's ID.
- * - All data is private by default, except where explicitly allowed.
- *
- * Denormalization for Authorization:
- * The `userId` is denormalized into the UserProfile, Task, and Habit documents to avoid expensive `get()` calls within the security rules. This allows for simple, efficient ownership checks.
+ * - Users can only access their own data tree.
+ * - Listing other user's data is forbidden.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure access to user documents. Only the authenticated user can read or write their own document.
+     * @description Checks if the request is authenticated.
+     * @return {boolean} True if the request is authenticated, false otherwise.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the authenticated user ID matches the provided user ID.
+     * @param {string} userId The user ID to compare against.
+     * @return {boolean} True if the authenticated user is the owner, false otherwise.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the authenticated user is the owner and the resource exists.
+     * @param {string} userId The user ID to compare against.
+     * @return {boolean} True if the authenticated user is the owner and the resource exists.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Rules for the /users/{userId} collection.
      * @path /users/{userId}
-     * @allow (create) - Authenticated user with matching ID.
-     * @allow (get, list, update, delete) - Authenticated user with matching ID.
-     * @deny (create) - Authenticated user with non-matching ID.
-     * @deny (get, list, update, delete) - Authenticated user with non-matching ID.
+     * @allow (create) User with UID 'user123' can create their own user document.
+     *   Request: { "auth": { "uid": "user123" }, "method": "create", "path": "/databases/(default)/documents/users/user123" }
+     * @allow (get) User with UID 'user123' can get their own user document.
+     *   Request: { "auth": { "uid": "user123" }, "method": "get", "path": "/databases/(default)/documents/users/user123" }
+     * @allow (update) User with UID 'user123' can update their own user document.
+     *   Request: { "auth": { "uid": "user123" }, "method": "update", "path": "/databases/(default)/documents/users/user123" }
+     * @allow (delete) User with UID 'user123' can delete their own user document.
+     *   Request: { "auth": { "uid": "user123" }, "method": "delete", "path": "/databases/(default)/documents/users/user123" }
+     * @deny (create) User with UID 'user456' cannot create a user document for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "create", "path": "/databases/(default)/documents/users/user123" }
+     * @deny (get) User with UID 'user456' cannot get the user document for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "get", "path": "/databases/(default)/documents/users/user123" }
+     * @deny (update) User with UID 'user456' cannot update the user document for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "update", "path": "/databases/(default)/documents/users/user123" }
+     * @deny (delete) User with UID 'user456' cannot delete the user document for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "delete", "path": "/databases/(default)/documents/users/user123" }
      * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secure access to user profile documents. Only the authenticated user can read or write their own profile.
+     * @description Rules for the /users/{userId}/profiles/{profileId} collection.
      * @path /users/{userId}/profiles/{profileId}
-     * @allow (create) - Authenticated user with matching userId and profileId.
-     * @allow (get, list, update, delete) - Authenticated user with matching userId and profileId.
-     * @deny (create) - Authenticated user with non-matching userId or profileId.
-     * @deny (get, list, update, delete) - Authenticated user with non-matching userId or profileId.
+     * @allow (create) User with UID 'user123' can create their own profile.
+     *   Request: { "auth": { "uid": "user123" }, "method": "create", "path": "/databases/(default)/documents/users/user123/profiles/profile456" }
+     * @allow (get) User with UID 'user123' can get their own profile.
+     *   Request: { "auth": { "uid": "user123" }, "method": "get", "path": "/databases/(default)/documents/users/user123/profiles/profile456" }
+     * @allow (update) User with UID 'user123' can update their own profile.
+     *   Request: { "auth": { "uid": "user123" }, "method": "update", "path": "/databases/(default)/documents/users/user123/profiles/profile456" }
+     * @allow (delete) User with UID 'user123' can delete their own profile.
+     *   Request: { "auth": { "uid": "user123" }, "method": "delete", "path": "/databases/(default)/documents/users/user123/profiles/profile456" }
+     * @deny (create) User with UID 'user456' cannot create a profile for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "create", "path": "/databases/(default)/documents/users/user123/profiles/profile456" }
+     * @deny (get) User with UID 'user456' cannot get the profile for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "get", "path": "/databases/(default)/documents/users/user123/profiles/profile456" }
+     * @deny (update) User with UID 'user456' cannot update the profile for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "update", "path": "/databases/(default)/documents/users/user123/profiles/profile456" }
+     * @deny (delete) User with UID 'user456' cannot delete the profile for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "delete", "path": "/databases/(default)/documents/users/user123/profiles/profile456" }
      * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/profiles/{profileId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secure access to task documents. Only the authenticated user can read or write their own tasks.
+     * @description Rules for the /users/{userId}/tasks/{taskId} collection.
      * @path /users/{userId}/tasks/{taskId}
-     * @allow (create) - Authenticated user with matching userId and taskId.
-     * @allow (get, list, update, delete) - Authenticated user with matching userId and taskId.
-     * @deny (create) - Authenticated user with non-matching userId or taskId.
-     * @deny (get, list, update, delete) - Authenticated user with non-matching userId or taskId.
+     * @allow (create) User with UID 'user123' can create their own task.
+     *   Request: { "auth": { "uid": "user123" }, "method": "create", "path": "/databases/(default)/documents/users/user123/tasks/task456" }
+     * @allow (get) User with UID 'user123' can get their own task.
+     *   Request: { "auth": { "uid": "user123" }, "method": "get", "path": "/databases/(default)/documents/users/user123/tasks/task456" }
+     * @allow (update) User with UID 'user123' can update their own task.
+     *   Request: { "auth": { "uid": "user123" }, "method": "update", "path": "/databases/(default)/documents/users/user123/tasks/task456" }
+     * @allow (delete) User with UID 'user123' can delete their own task.
+     *   Request: { "auth": { "uid": "user123" }, "method": "delete", "path": "/databases/(default)/documents/users/user123/tasks/task456" }
+     * @deny (create) User with UID 'user456' cannot create a task for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "create", "path": "/databases/(default)/documents/users/user123/tasks/task456" }
+     * @deny (get) User with UID 'user456' cannot get the task for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "get", "path": "/databases/(default)/documents/users/user123/tasks/task456" }
+     * @deny (update) User with UID 'user456' cannot update the task for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "update", "path": "/databases/(default)/documents/users/user123/tasks/task456" }
+     * @deny (delete) User with UID 'user456' cannot delete the task for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "delete", "path": "/databases/(default)/documents/users/user123/tasks/task456" }
      * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/tasks/{taskId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secure access to habit documents. Only the authenticated user can read or write their own habits.
+     * @description Rules for the /users/{userId}/habits/{habitId} collection.
      * @path /users/{userId}/habits/{habitId}
-     * @allow (create) - Authenticated user with matching userId and habitId.
-     * @allow (get, list, update, delete) - Authenticated user with matching userId and habitId.
-     * @deny (create) - Authenticated user with non-matching userId or habitId.
-     * @deny (get, list, update, delete) - Authenticated user with non-matching userId or habitId.
+     * @allow (create) User with UID 'user123' can create their own habit.
+     *   Request: { "auth": { "uid": "user123" }, "method": "create", "path": "/databases/(default)/documents/users/user123/habits/habit456" }
+     * @allow (get) User with UID 'user123' can get their own habit.
+     *   Request: { "auth": { "uid": "user123" }, "method": "get", "path": "/databases/(default)/documents/users/user123/habits/habit456" }
+     * @allow (update) User with UID 'user123' can update their own habit.
+     *   Request: { "auth": { "uid": "user123" }, "method": "update", "path": "/databases/(default)/documents/users/user123/habits/habit456" }
+     * @allow (delete) User with UID 'user123' can delete their own habit.
+     *   Request: { "auth": { "uid": "user123" }, "method": "delete", "path": "/databases/(default)/documents/users/user123/habits/habit456" }
+     * @deny (create) User with UID 'user456' cannot create a habit for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "create", "path": "/databases/(default)/documents/users/user123/habits/habit456" }
+     * @deny (get) User with UID 'user456' cannot get the habit for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "get", "path": "/databases/(default)/documents/users/user123/habits/habit456" }
+     * @deny (update) User with UID 'user456' cannot update the habit for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "update", "path": "/databases/(default)/documents/users/user123/habits/habit456" }
+     * @deny (delete) User with UID 'user456' cannot delete the habit for 'user123'.
+     *   Request: { "auth": { "uid": "user456" }, "method": "delete", "path": "/databases/(default)/documents/users/user123/habits/habit456" }
      * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/habits/{habitId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
     }
   }
 }
