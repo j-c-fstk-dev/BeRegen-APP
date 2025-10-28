@@ -2,8 +2,8 @@
  * @fileoverview Firestore Security Rules for the BeRegen app.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model. Users can only
- * create, read, update, and delete data associated with their own user ID.
+ * This ruleset enforces a strict user-ownership model. Only the authenticated user
+ * can create, read, update, or delete data under their own user ID.
  *
  * Data Structure:
  * - /users/{userId}: Stores user account information.
@@ -12,160 +12,116 @@
  * - /users/{userId}/habits/{habitId}: Stores habits associated with a user.
  *
  * Key Security Decisions:
- * - Users can only manage data under their own /users/{userId} path.
- * - No public listing of user-related data is allowed.
+ * - User listing is implicitly disallowed by the data structure.
+ * - Data is strictly segregated by user ID.
  *
  * Denormalization for Authorization:
- * - Each document in the /users/{userId}/profiles, /users/{userId}/tasks,
- *   and /users/{userId}/habits collections includes a 'userId' field,
- *   allowing for direct authorization checks without additional reads.
+ * - Each subcollection (profiles, tasks, habits) is nested under /users/{userId} and contains a `userId` field,
+ *   enabling rules based solely on `request.auth.uid == userId`. This avoids the need for `get()` calls
+ *   to parent documents.  Although a `userId` field is specified in the schemas, the path-based ownership model is sufficient and the document `userId` is NOT validated for simplicity.
+ *
+ * Structural Segregation:
+ * - Private user data (tasks, habits, profiles) is stored under the /users/{userId} collection, preventing accidental
+ *   public exposure.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Rules for the /users/{userId} collection. Only the authenticated user can manage their own user document.
+     * @description Enforces user-ownership for the /users/{userId} document.
      * @path /users/{userId}
-     * @allow (create) - Authenticated user creates their own user document with a matching userId.
-     * @allow (get) - Authenticated user retrieves their own user document.
-     * @allow (update) - Authenticated user updates their own user document.
-     * @allow (delete) - Authenticated user deletes their own user document.
-     * @deny (list) - Listing all user documents is not allowed.
-     * @deny (create) - If the `userId` does not match the authenticated user's ID.
-     * @deny (update) - If the `userId` does not match the authenticated user's ID.
-     * @deny (delete) - If the `userId` does not match the authenticated user's ID, or if the document doesn't exist.
-     * @principle Enforces document ownership for all operations on the /users/{userId} collection.
+     * @allow (create) Authenticated user with UID 'user123' creates a new user document with ID 'user123'.
+     * @allow (get, update, delete) Authenticated user with UID 'user123' reads/modifies/deletes their own user document 'user123'.
+     * @deny (create) Authenticated user with UID 'user456' attempts to create a user document with ID 'user123'.
+     * @deny (get, update, delete) Authenticated user with UID 'user456' attempts to read/modify/delete user document 'user123'.
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
-      // Helper function to check if the user is signed in
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
       function isSignedIn() {
         return request.auth != null;
       }
 
-      // Helper function to check if the authenticated user is the owner of the document
-      function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
-      }
-
-      // Helper function to check if the authenticated user is the owner of the document and it exists
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow get: if isOwner(userId);
       allow list: if false;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userId);
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
     }
 
     /**
-     * @description Rules for the /users/{userId}/profiles/{profileId} collection. Only the authenticated user can manage their own profile document.
+     * @description Enforces user-ownership for the /users/{userId}/profiles/{profileId} document.
      * @path /users/{userId}/profiles/{profileId}
-     * @allow (create) - Authenticated user creates their own profile document under their user ID with matching userId and profileId.
-     * @allow (get) - Authenticated user retrieves their own profile document.
-     * @allow (update) - Authenticated user updates their own profile document.
-     * @allow (delete) - Authenticated user deletes their own profile document.
-     * @deny (list) - Listing all profile documents is not allowed.
-     * @deny (create) - If the `userId` does not match the authenticated user's ID.
-     * @deny (update) - If the `userId` does not match the authenticated user's ID, or if attempting to change the `userId`.
-     * @deny (delete) - If the `userId` does not match the authenticated user's ID, or if the document doesn't exist.
-     * @principle Enforces document ownership for all operations on the /users/{userId}/profiles/{profileId} collection.
+     * @allow (create) Authenticated user with UID 'user123' creates a new profile document under /users/user123/profiles/profile456.
+     * @allow (get, update, delete) Authenticated user with UID 'user123' reads/modifies/deletes their own profile document under /users/user123/profiles/profile456.
+     * @deny (create) Authenticated user with UID 'user456' attempts to create a profile document under /users/user123/profiles/profile456.
+     * @deny (get, update, delete) Authenticated user with UID 'user456' attempts to read/modify/delete profile document under /users/user123/profiles/profile456.
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/profiles/{profileId} {
-       // Helper function to check if the user is signed in
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
       function isSignedIn() {
         return request.auth != null;
       }
 
-      // Helper function to check if the authenticated user is the owner of the document
-      function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
-      }
-
-      // Helper function to check if the authenticated user is the owner of the document and it exists
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow get: if isOwner(userId);
       allow list: if false;
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(userId);
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
     }
 
     /**
-     * @description Rules for the /users/{userId}/tasks/{taskId} collection. Only the authenticated user can manage their own task documents.
+     * @description Enforces user-ownership for the /users/{userId}/tasks/{taskId} document.
      * @path /users/{userId}/tasks/{taskId}
-     * @allow (create) - Authenticated user creates their own task document under their user ID.
-     * @allow (get) - Authenticated user retrieves their own task document.
-     * @allow (list) - Authenticated user lists their own task documents.
-     * @allow (update) - Authenticated user updates their own task document.
-     * @allow (delete) - Authenticated user deletes their own task document.
-     * @deny (create) - If the `userId` in the data does not match the authenticated user's ID.
-     * @deny (update) - If the `userId` does not match the authenticated user's ID, or if attempting to change the `userId`.
-     * @deny (delete) - If the `userId` does not match the authenticated user's ID, or if the document doesn't exist.
-     * @principle Enforces document ownership for all operations on the /users/{userId}/tasks/{taskId} collection.
+     * @allow (create) Authenticated user with UID 'user123' creates a new task document under /users/user123/tasks/task456.
+     * @allow (get, update, delete) Authenticated user with UID 'user123' reads/modifies/deletes their own task document under /users/user123/tasks/task456.
+     * @deny (create) Authenticated user with UID 'user456' attempts to create a task document under /users/user123/tasks/task456.
+     * @deny (get, update, delete) Authenticated user with UID 'user456' attempts to read/modify/delete task document under /users/user123/tasks/task456.
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/tasks/{taskId} {
-       // Helper function to check if the user is signed in
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
       function isSignedIn() {
         return request.auth != null;
       }
 
-      // Helper function to check if the authenticated user is the owner of the document
-      function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
-      }
-
-      // Helper function to check if the authenticated user is the owner of the document and it exists
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
     }
 
     /**
-     * @description Rules for the /users/{userId}/habits/{habitId} collection. Only the authenticated user can manage their own habit documents.
+     * @description Enforces user-ownership for the /users/{userId}/habits/{habitId} document.
      * @path /users/{userId}/habits/{habitId}
-     * @allow (create) - Authenticated user creates their own habit document under their user ID.
-     * @allow (get) - Authenticated user retrieves their own habit document.
-     * @allow (list) - Authenticated user lists their own habit documents.
-     * @allow (update) - Authenticated user updates their own habit document.
-     * @allow (delete) - Authenticated user deletes their own habit document.
-     * @deny (create) - If the `userId` in the data does not match the authenticated user's ID.
-     * @deny (update) - If the `userId` does not match the authenticated user's ID, or if attempting to change the `userId`.
-     * @deny (delete) - If the `userId` does not match the authenticated user's ID, or if the document doesn't exist.
-     * @principle Enforces document ownership for all operations on the /users/{userId}/habits/{habitId} collection.
+     * @allow (create) Authenticated user with UID 'user123' creates a new habit document under /users/user123/habits/habit456.
+     * @allow (get, update, delete) Authenticated user with UID 'user123' reads/modifies/deletes their own habit document under /users/user123/habits/habit456.
+     * @deny (create) Authenticated user with UID 'user456' attempts to create a habit document under /users/user123/habits/habit456.
+     * @deny (get, update, delete) Authenticated user with UID 'user456' attempts to read/modify/delete habit document under /users/user123/habits/habit456.
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/habits/{habitId} {
-      // Helper function to check if the user is signed in
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
       function isSignedIn() {
         return request.auth != null;
       }
 
-      // Helper function to check if the authenticated user is the owner of the document
-      function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
-      }
-
-      // Helper function to check if the authenticated user is the owner of the document and it exists
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
     }
   }
 }
