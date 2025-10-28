@@ -8,10 +8,8 @@ import TaskList from '@/components/app/task-list';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useState } from 'react';
 import HabitTracker from '@/components/app/habit-tracker';
-import { useUser, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import { useFirestore } from '@/firebase/provider';
-import { initialGoals } from '@/lib/data'; // Keep goals static for now
 
 export default function DashboardPage() {
   const { user } = useUser();

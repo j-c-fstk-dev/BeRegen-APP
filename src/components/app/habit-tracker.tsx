@@ -36,15 +36,16 @@ export default function HabitTracker({ habits, tasks, isLoading }: HabitTrackerP
     updateDocumentNonBlocking(taskRef, { completed: !completed });
   
     // After updating the task, we check the habit status
-    const habitTasks = habit.tasks.map(t => t.id === taskId ? {...t, completed: !completed} : t);
-    const allTasksCompleted = habitTasks.every(t => t.completed);
+    const habitTasks = tasks.filter(t => habit.taskIds?.includes(t.id));
+    const toggledTasks = habitTasks.map(t => t.id === taskId ? {...t, completed: !completed} : t);
+    const allTasksCompleted = toggledTasks.every(t => t.completed);
     
     const habitRef = doc(firestore, 'users', user.uid, 'habits', habit.id);
     let newStreak = habit.streak;
     let lastCompletedTimestamp = habit.lastCompleted;
     const now = new Date();
   
-    const lastCompletedDate = habit.lastCompleted ? new Date(habit.lastCompleted.seconds * 1000) : null;
+    const lastCompletedDate = habit.lastCompleted && 'seconds' in habit.lastCompleted ? new Date(habit.lastCompleted.seconds * 1000) : null;
   
     if (allTasksCompleted) {
       if (!lastCompletedDate || !isToday(lastCompletedDate)) {
@@ -78,7 +79,7 @@ export default function HabitTracker({ habits, tasks, isLoading }: HabitTrackerP
     return (
       <div className="space-y-4">
         {filteredHabits.map(habit => {
-          const lastCompletedDate = habit.lastCompleted ? new Date(habit.lastCompleted.seconds * 1000) : null;
+          const lastCompletedDate = habit.lastCompleted && 'seconds' in habit.lastCompleted ? new Date(habit.lastCompleted.seconds * 1000) : null;
           const completedToday = lastCompletedDate ? isToday(lastCompletedDate) : false;
           
           const habitTasks = useMemo(() => tasks.filter(t => habit.taskIds?.includes(t.id)), [tasks, habit.taskIds]);
@@ -90,7 +91,7 @@ export default function HabitTracker({ habits, tasks, isLoading }: HabitTrackerP
                 <div className='flex items-center gap-2'>
                     {completedToday && <Badge variant="secondary"><CheckCircle2 className="mr-1 h-3 w-3" /> Done Today</Badge>}
                     <p className="text-sm text-muted-foreground">
-                    Streak: <span className="font-semibold text-primary">{habit.streak} days</span>
+                    Streak: <span className="font-semibold text-primary">{habit.streak || 0} days</span>
                     </p>
                 </div>
               </div>

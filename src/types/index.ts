@@ -5,7 +5,6 @@ export type Task = {
   content: string;
   completed: boolean;
   createdAt?: Date | Timestamp;
-  habitId?: string;
 };
 
 export type HabitCategory = 'Environmental' | 'Social' | 'Personal';

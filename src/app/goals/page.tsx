@@ -7,13 +7,13 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { initialGoals } from '@/lib/data';
+import { getInitialHabits, getInitialTasks, initialGoals } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import type { Habit, Task } from '@/types';
 import { CheckCircle2, Circle, Target } from 'lucide-react';
 import { useUser, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
-import { useMemo } from 'react';
+import { collection, query, writeBatch, doc } from 'firebase/firestore';
+import { useEffect, useMemo } from 'react';
 
 export default function GoalsPage() {
   const { user } = useUser();
@@ -23,16 +23,37 @@ export default function GoalsPage() {
     () => (user ? query(collection(firestore, 'users', user.uid, 'tasks')) : null),
     [firestore, user]
   );
-  const { data: tasks } = useCollection<Task>(tasksQuery);
+  const { data: tasks, isLoading: isLoadingTasks } = useCollection<Task>(tasksQuery);
 
   const habitsQuery = useMemoFirebase(
     () => (user ? query(collection(firestore, 'users', user.uid, 'habits')) : null),
     [firestore, user]
   );
-  const { data: habits } = useCollection<Habit>(habitsQuery);
+  const { data: habits, isLoading: isLoadingHabits } = useCollection<Habit>(habitsQuery);
+  
+  useEffect(() => {
+    if (user && habits?.length === 0 && tasks?.length === 0 && !isLoadingHabits && !isLoadingTasks) {
+        const batch = writeBatch(firestore);
+        
+        const initialTasks = getInitialTasks();
+        initialTasks.forEach(task => {
+            const taskRef = doc(firestore, 'users', user.uid, 'tasks', task.id);
+            batch.set(taskRef, task);
+        });
+
+        const initialHabits = getInitialHabits();
+        initialHabits.forEach(habit => {
+            const habitRef = doc(firestore, 'users', user.uid, 'habits', habit.id);
+            const { tasks, ...habitData } = habit as any;
+            batch.set(habitRef, habitData);
+        });
+
+        batch.commit();
+    }
+  }, [user, habits, tasks, firestore, isLoadingHabits, isLoadingTasks]);
 
   const goalsWithData = useMemo(() => {
-    if (!habits || !tasks) return initialGoals;
+    if (!habits || !tasks) return initialGoals.map(g => ({...g, habits: g.habits.map(h => ({...h, tasks: []}))}));
 
     return initialGoals.map(goal => ({
       ...goal,
@@ -63,8 +84,10 @@ export default function GoalsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {goalsWithData.length > 0 ? (
-            <Accordion type="multiple" defaultValue={[goalsWithData[0].id]} className="w-full">
+          {(isLoadingTasks || isLoadingHabits) && !goalsWithData.length ? (
+             <p className="text-muted-foreground text-center">Loading your goals...</p>
+          ) : goalsWithData.length > 0 ? (
+            <Accordion type="multiple" defaultValue={goalsWithData.length > 0 ? [goalsWithData[0].id] : []} className="w-full">
               {goalsWithData.map(goal => (
                 <AccordionItem key={goal.id} value={goal.id}>
                   <AccordionTrigger className="text-lg font-semibold hover:no-underline">
@@ -76,7 +99,7 @@ export default function GoalsPage() {
                   <AccordionContent className="pl-4">
                     <h3 className="mb-2 font-medium text-md text-foreground">Associated Habits:</h3>
                     <div className="space-y-4">
-                      {goal.habits.map(habit => (
+                      {goal.habits.map((habit: any) => (
                         <HabitDetail key={habit.id} habit={habit} />
                       ))}
                     </div>
