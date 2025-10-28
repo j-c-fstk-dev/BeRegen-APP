@@ -1,7 +1,7 @@
 'use client';
 
-import Image from 'next/image';
-import { useUser } from '@/firebase';
+import { useRouter } from 'next/navigation';
+import { useUser, useAuth } from '@/firebase';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -16,9 +16,32 @@ import { LogoIcon } from '../icons/logo-icon';
 import { LifeBuoy, LogOut, Settings, User as UserIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '../ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { signOut } from 'firebase/auth';
 
 export default function AppHeader() {
   const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      toast({
+        title: 'Logged Out',
+        description: "You have been successfully logged out.",
+      });
+      router.push('/login');
+    } catch (error) {
+      console.error("Logout Error: ", error);
+      toast({
+        variant: 'destructive',
+        title: 'Logout Failed',
+        description: 'An unexpected error occurred during logout.',
+      });
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur md:px-6">
@@ -45,27 +68,31 @@ export default function AppHeader() {
                       alt={user.displayName || 'User Avatar'}
                     />
                   )}
-                  <AvatarFallback>{user.displayName?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || 'U'}</AvatarFallback>
+                  <AvatarFallback>{user.isAnonymous ? 'A' : user.displayName?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || 'U'}</AvatarFallback>
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuLabel>{user.isAnonymous ? 'Anonymous User' : user.email}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>
-                <UserIcon className="mr-2 h-4 w-4" />
-                Profile
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Settings className="mr-2 h-4 w-4" />
-                Settings
-              </DropdownMenuItem>
-              <DropdownMenuItem>
+              <Link href="/profile" passHref>
+                <DropdownMenuItem>
+                  <UserIcon className="mr-2 h-4 w-4" />
+                  Profile
+                </DropdownMenuItem>
+              </Link>
+              <Link href="/settings" passHref>
+                <DropdownMenuItem>
+                  <Settings className="mr-2 h-4 w-4" />
+                  Settings
+                </DropdownMenuItem>
+              </Link>
+              <DropdownMenuItem disabled>
                 <LifeBuoy className="mr-2 h-4 w-4" />
                 Support
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />
                 Logout
               </DropdownMenuItem>
