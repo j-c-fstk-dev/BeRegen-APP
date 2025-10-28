@@ -125,6 +125,11 @@
             "description": "Priority of the task.",
             "enum": ["low", "medium", "high"]
         },
+        "status": {
+            "type": "string",
+            "description": "Status of the task.",
+            "enum": ["Todo", "In Progress", "Done"]
+        },
         "tags": {
             "type": "array",
             "description": "A list of tags associated with the task.",

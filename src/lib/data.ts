@@ -3,7 +3,7 @@ import type { Goal, Habit, Task } from '@/types';
 // This file now defines the STATIC structure of Goals and Habits.
 // The actual state (streaks, completion) is managed in Firestore.
 
-const initialTasks: Omit<Task, 'id' | 'createdAt' | 'completed' | 'content' | 'dueDate' | 'priority' | 'tags'> & { habitId: string, taskId: string, title: string }[] = [
+const initialTasks: Omit<Task, 'id' | 'createdAt' | 'completed' | 'content' | 'dueDate' | 'priority' | 'tags' | 'status'> & { habitId: string, taskId: string, title: string }[] = [
     // Environmental
     { taskId: 'task-1', title: 'Use a reusable coffee cup', habitId: 'habit-1' },
     { taskId: 'task-2', title: 'Use a reusable water bottle', habitId: 'habit-1' },
@@ -121,6 +121,7 @@ export const getInitialTasks = () => initialTasks.map(t => ({
     tags: [],
     dueDate: null,
     createdAt: new Date(),
+    status: 'Todo',
 }));
 
 export const getInitialHabits = () => initialHabits;

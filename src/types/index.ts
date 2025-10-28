@@ -11,6 +11,7 @@ export type Task = {
   priority?: 'low' | 'medium' | 'high';
   tags?: string[];
   habitId?: string;
+  status?: 'Todo' | 'In Progress' | 'Done';
 };
 
 export type HabitCategory = 'Environmental' | 'Social' | 'Personal';
