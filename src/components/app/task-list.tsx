@@ -5,7 +5,7 @@ import type { Task } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { PlusCircle, MoreVertical, Edit, Trash2 } from 'lucide-react';
+import { PlusCircle, MoreVertical, Edit, Trash2, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -24,47 +24,67 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '../ui/scroll-area';
+import { useAuth, useFirestore, useUser } from '@/firebase';
+import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { setDocumentNonBlocking, addDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Skeleton } from '../ui/skeleton';
 
 interface TaskListProps {
   tasks: Task[];
-  onTasksChange: (tasks: Task[]) => void;
+  isLoading: boolean;
 }
 
-export default function TaskList({ tasks, onTasksChange }: TaskListProps) {
+export default function TaskList({ tasks, isLoading }: TaskListProps) {
   const [taskContent, setTaskContent] = useState('');
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  const handleAddTask = () => {
-    if (taskContent.trim()) {
-      const newTask: Task = {
-        id: `task-${Date.now()}`,
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const handleAddTask = async () => {
+    if (taskContent.trim() && user) {
+      const tasksCollection = collection(firestore, 'users', user.uid, 'tasks');
+      const newTask = {
         content: taskContent,
         completed: false,
+        createdAt: new Date(),
       };
-      onTasksChange([newTask, ...tasks]);
+      addDocumentNonBlocking(tasksCollection, newTask);
       setTaskContent('');
+      setIsDialogOpen(false);
     }
   };
 
-  const handleUpdateTask = () => {
-    if (editingTask && taskContent.trim()) {
-      onTasksChange(
-        tasks.map(t => (t.id === editingTask.id ? { ...t, content: taskContent } : t))
-      );
-      setEditingTask(null);
-      setTaskContent('');
+  const handleUpdateTask = async () => {
+    if (editingTask && taskContent.trim() && user) {
+        const taskRef = doc(firestore, 'users', user.uid, 'tasks', editingTask.id);
+        updateDocumentNonBlocking(taskRef, { content: taskContent });
+        setEditingTask(null);
+        setTaskContent('');
+        setIsDialogOpen(false);
     }
   };
 
   const handleDeleteTask = (taskId: string) => {
-    onTasksChange(tasks.filter(t => t.id !== taskId));
+    if(user) {
+        const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+        deleteDocumentNonBlocking(taskRef);
+    }
   };
 
-  const toggleTaskCompletion = (taskId: string) => {
-    onTasksChange(
-      tasks.map(t => (t.id === taskId ? { ...t, completed: !t.completed } : t))
-    );
+  const toggleTaskCompletion = (taskId: string, currentStatus: boolean) => {
+    if(user) {
+        const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+        updateDocumentNonBlocking(taskRef, { completed: !currentStatus });
+    }
   };
+  
+  const openEditDialog = (task: Task) => {
+    setEditingTask(task);
+    setTaskContent(task.content);
+    setIsDialogOpen(true);
+  }
 
   return (
     <Card>
@@ -73,9 +93,15 @@ export default function TaskList({ tasks, onTasksChange }: TaskListProps) {
           <CardTitle className="font-headline text-2xl">Task Manager</CardTitle>
           <CardDescription>Organize your regenerative to-dos.</CardDescription>
         </div>
-        <Dialog onOpenChange={(open) => !open && setEditingTask(null)}>
+        <Dialog open={isDialogOpen} onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) {
+            setEditingTask(null);
+            setTaskContent('');
+          }
+        }}>
           <DialogTrigger asChild>
-            <Button size="sm" onClick={() => setTaskContent('')}>
+            <Button size="sm" onClick={() => setIsDialogOpen(true)}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Add Task
             </Button>
@@ -95,15 +121,14 @@ export default function TaskList({ tasks, onTasksChange }: TaskListProps) {
                   onChange={(e) => setTaskContent(e.target.value)}
                   className="col-span-3"
                   placeholder="e.g., Start a compost bin"
+                  onKeyDown={(e) => e.key === 'Enter' && (editingTask ? handleUpdateTask() : handleAddTask())}
                 />
               </div>
             </div>
             <DialogFooter>
-              <DialogClose asChild>
                 <Button onClick={editingTask ? handleUpdateTask : handleAddTask}>
                   {editingTask ? 'Save Changes' : 'Add Task'}
                 </Button>
-              </DialogClose>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -111,7 +136,9 @@ export default function TaskList({ tasks, onTasksChange }: TaskListProps) {
       <CardContent>
         <ScrollArea className="h-72">
           <div className="space-y-4 pr-4">
-            {tasks.length > 0 ? (
+            {isLoading ? (
+                Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
+            ) : tasks.length > 0 ? (
               tasks.map(task => (
                 <div
                   key={task.id}
@@ -120,7 +147,7 @@ export default function TaskList({ tasks, onTasksChange }: TaskListProps) {
                   <Checkbox
                     id={`task-${task.id}`}
                     checked={task.completed}
-                    onCheckedChange={() => toggleTaskCompletion(task.id)}
+                    onCheckedChange={() => toggleTaskCompletion(task.id, task.completed)}
                     aria-label={`Mark task "${task.content}" as ${task.completed ? 'incomplete' : 'complete'}`}
                   />
                   <label
@@ -138,15 +165,10 @@ export default function TaskList({ tasks, onTasksChange }: TaskListProps) {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DialogTrigger asChild>
-                        <DropdownMenuItem onSelect={() => {
-                          setEditingTask(task);
-                          setTaskContent(task.content);
-                        }}>
+                        <DropdownMenuItem onSelect={() => openEditDialog(task)}>
                           <Edit className="mr-2 h-4 w-4" />
                           Edit
                         </DropdownMenuItem>
-                      </DialogTrigger>
                       <DropdownMenuItem onClick={() => handleDeleteTask(task.id)} className="text-destructive">
                         <Trash2 className="mr-2 h-4 w-4" />
                         Delete

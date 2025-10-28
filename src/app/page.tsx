@@ -1,34 +1,40 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { Task, Goal, Habit } from '@/types';
-import { initialGoals, initialTasks, initialHabits } from '@/lib/data';
+import type { Task, Habit } from '@/types';
 import LifeGarden from '@/components/app/life-garden';
 import MoodSlider from '@/components/app/mood-slider';
 import TaskList from '@/components/app/task-list';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useState } from 'react';
 import HabitTracker from '@/components/app/habit-tracker';
+import { useUser, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { useFirestore } from '@/firebase/provider';
+import { initialGoals } from '@/lib/data'; // Keep goals static for now
 
 export default function DashboardPage() {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [habits, setHabits] = useState<Habit[]>(initialHabits);
+  const { user } = useUser();
+  const firestore = useFirestore();
 
-  const completedTasksCount = useMemo(() => tasks.filter(task => task.completed).length, [tasks]);
-  const totalTasksCount = tasks.length;
+  const tasksQuery = useMemoFirebase(
+    () =>
+      user ? query(collection(firestore, 'users', user.uid, 'tasks')) : null,
+    [firestore, user]
+  );
+  const { data: tasks, isLoading: isLoadingTasks } = useCollection<Task>(tasksQuery);
+
+  const habitsQuery = useMemoFirebase(
+    () =>
+      user ? query(collection(firestore, 'users', user.uid, 'habits')) : null,
+    [firestore, user]
+  );
+  const { data: habits, isLoading: isLoadingHabits } = useCollection<Habit>(habitsQuery);
+
+
+  const completedTasksCount = useMemo(() => tasks?.filter(task => task.completed).length ?? 0, [tasks]);
+  const totalTasksCount = tasks?.length ?? 0;
   const gardenProgress = totalTasksCount > 0 ? (completedTasksCount / totalTasksCount) * 100 : 0;
-
-  const handleTaskUpdate = (updatedTasks: Task[] | ((prevTasks: Task[]) => Task[])) => {
-     if (typeof updatedTasks === 'function') {
-      setTasks(updatedTasks);
-    } else {
-      setTasks(updatedTasks);
-    }
-  };
-
-  const handleHabitUpdate = (updatedHabits: Habit[]) => {
-    setHabits(updatedHabits);
-  };
 
   return (
     <>
@@ -56,8 +62,8 @@ export default function DashboardPage() {
       </div>
 
       <div className="md:col-span-8 flex flex-col gap-4">
-        <TaskList tasks={tasks} onTasksChange={handleTaskUpdate} />
-        <HabitTracker habits={habits} onHabitsChange={handleHabitUpdate} />
+        <TaskList tasks={tasks || []} isLoading={isLoadingTasks} />
+        <HabitTracker habits={habits || []} tasks={tasks || []} isLoading={isLoadingHabits} />
       </div>
     </>
   );

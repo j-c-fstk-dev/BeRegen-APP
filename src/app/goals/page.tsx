@@ -9,10 +9,46 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { initialGoals } from '@/lib/data';
 import { cn } from '@/lib/utils';
-import type { Habit } from '@/types';
+import type { Habit, Task } from '@/types';
 import { CheckCircle2, Circle, Target } from 'lucide-react';
+import { useUser, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
+import { useMemo } from 'react';
 
 export default function GoalsPage() {
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const tasksQuery = useMemoFirebase(
+    () => (user ? query(collection(firestore, 'users', user.uid, 'tasks')) : null),
+    [firestore, user]
+  );
+  const { data: tasks } = useCollection<Task>(tasksQuery);
+
+  const habitsQuery = useMemoFirebase(
+    () => (user ? query(collection(firestore, 'users', user.uid, 'habits')) : null),
+    [firestore, user]
+  );
+  const { data: habits } = useCollection<Habit>(habitsQuery);
+
+  const goalsWithData = useMemo(() => {
+    if (!habits || !tasks) return initialGoals;
+
+    return initialGoals.map(goal => ({
+      ...goal,
+      habits: goal.habits.map(goalHabit => {
+        const firestoreHabit = habits.find(h => h.id === goalHabit.id);
+        const habitTasks = tasks.filter(t => firestoreHabit?.taskIds?.includes(t.id));
+        return {
+          ...goalHabit,
+          ...(firestoreHabit || {}),
+          tasks: habitTasks,
+        };
+      }),
+    }));
+  }, [habits, tasks]);
+
+
   return (
     <div className="md:col-span-12">
       <h1 className="font-headline text-3xl md:text-4xl text-foreground mb-4">Your Goals</h1>
@@ -27,9 +63,9 @@ export default function GoalsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {initialGoals.length > 0 ? (
-            <Accordion type="multiple" defaultValue={[initialGoals[0].id]} className="w-full">
-              {initialGoals.map(goal => (
+          {goalsWithData.length > 0 ? (
+            <Accordion type="multiple" defaultValue={[goalsWithData[0].id]} className="w-full">
+              {goalsWithData.map(goal => (
                 <AccordionItem key={goal.id} value={goal.id}>
                   <AccordionTrigger className="text-lg font-semibold hover:no-underline">
                     <div className="flex flex-col text-left">
@@ -75,7 +111,7 @@ function HabitDetail({ habit }: { habit: Habit }) {
                     {allTasksCompleted ? "Completed" : "In Progress"}
                 </span>
                 <p className="text-sm text-muted-foreground">
-                Streak: <span className="font-semibold text-primary">{habit.streak} days</span>
+                Streak: <span className="font-semibold text-primary">{habit.streak || 0} days</span>
                 </p>
             </div>
         </div>

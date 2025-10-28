@@ -10,11 +10,13 @@ import { analyzeHabitPatterns } from '@/ai/flows/analyze-habit-patterns';
 import { suggestRegenerativeTasks } from '@/ai/flows/suggest-regenerative-tasks';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { useUser, useFirestore } from '@/firebase';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { collection } from 'firebase/firestore';
 
 interface AiAssistantProps {
   tasks: Task[];
   habits: Habit[];
-  onTasksChange: (tasks: Task[] | ((prevTasks: Task[]) => Task[])) => void;
 }
 
 type AIResult = {
@@ -22,10 +24,12 @@ type AIResult = {
     content: React.ReactNode;
 }
 
-export default function AiAssistant({ tasks, habits, onTasksChange }: AiAssistantProps) {
+export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<AIResult | null>(null);
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
 
   const handlePrioritize = async () => {
     setIsLoading(true);
@@ -61,7 +65,7 @@ export default function AiAssistant({ tasks, habits, onTasksChange }: AiAssistan
     setResult(null);
     try {
       const response = await analyzeHabitPatterns({
-        habits: JSON.stringify(habits, (key, value) => key === 'lastCompleted' && value ? new Date(value).toISOString().split('T')[0] : value, 2),
+        habits: JSON.stringify(habits, null, 2),
       });
       setResult({
         title: "AI Habit Analysis",
@@ -85,12 +89,14 @@ export default function AiAssistant({ tasks, habits, onTasksChange }: AiAssistan
         });
 
         const handleAddTask = (taskContent: string) => {
-          const newTask: Task = {
-            id: `task-${Date.now()}`,
+          if(!user) return;
+          const tasksCollection = collection(firestore, 'users', user.uid, 'tasks');
+          const newTask = {
             content: taskContent,
             completed: false,
+            createdAt: new Date(),
           };
-          onTasksChange((prevTasks) => [newTask, ...prevTasks]);
+          addDocumentNonBlocking(tasksCollection, newTask);
           toast({
             title: 'Task Added',
             description: `"${taskContent}" has been added to your list.`,
@@ -138,14 +144,14 @@ export default function AiAssistant({ tasks, habits, onTasksChange }: AiAssistan
           <AccordionItem value="item-1">
             <AccordionTrigger>AI Actions</AccordionTrigger>
             <AccordionContent className="flex flex-col sm:flex-row gap-2 pt-2">
-               <Button onClick={handlePrioritize} disabled={isLoading} className="w-full justify-center sm:justify-start">
-                <Sparkles className="mr-2 h-4 w-4" /> Prioritize My Tasks
+               <Button onClick={handlePrioritize} disabled={isLoading || tasks.length === 0} className="w-full justify-center sm:justify-start">
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} <Sparkles className="mr-2 h-4 w-4" /> Prioritize My Tasks
               </Button>
-              <Button onClick={handleAnalyze} disabled={isLoading} className="w-full justify-center sm:justify-start">
-                <Sparkles className="mr-2 h-4 w-4" /> Analyze My Habits
+              <Button onClick={handleAnalyze} disabled={isLoading || habits.length === 0} className="w-full justify-center sm:justify-start">
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} <Sparkles className="mr-2 h-4 w-4" /> Analyze My Habits
               </Button>
                <Button onClick={handleSuggest} disabled={isLoading} className="w-full justify-center sm:justify-start">
-                <Sparkles className="mr-2 h-4 w-4" /> Suggest New Tasks
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} <Sparkles className="mr-2 h-4 w-4" /> Suggest New Tasks
               </Button>
             </AccordionContent>
           </AccordionItem>
