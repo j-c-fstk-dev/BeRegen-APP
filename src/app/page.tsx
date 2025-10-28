@@ -18,8 +18,12 @@ export default function DashboardPage() {
   const totalTasksCount = tasks.length;
   const gardenProgress = totalTasksCount > 0 ? (completedTasksCount / totalTasksCount) * 100 : 0;
 
-  const handleTaskUpdate = (updatedTasks: Task[]) => {
-    setTasks(updatedTasks);
+  const handleTaskUpdate = (updatedTasks: Task[] | ((prevTasks: Task[]) => Task[])) => {
+     if (typeof updatedTasks === 'function') {
+      setTasks(updatedTasks);
+    } else {
+      setTasks(updatedTasks);
+    }
   };
 
   const handleHabitUpdate = (updatedHabits: Habit[]) => {

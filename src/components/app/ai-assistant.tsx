@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Wand2, Loader2, Sparkles } from 'lucide-react';
+import { Wand2, Loader2, Sparkles, PlusCircle } from 'lucide-react';
 import type { Task, Habit } from '@/types';
 import { prioritizeTasksWithAI } from '@/ai/flows/prioritize-tasks-with-ai';
 import { analyzeHabitPatterns } from '@/ai/flows/analyze-habit-patterns';
@@ -14,6 +14,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 interface AiAssistantProps {
   tasks: Task[];
   habits: Habit[];
+  onTasksChange: (tasks: Task[] | ((prevTasks: Task[]) => Task[])) => void;
 }
 
 type AIResult = {
@@ -21,7 +22,7 @@ type AIResult = {
     content: React.ReactNode;
 }
 
-export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
+export default function AiAssistant({ tasks, habits, onTasksChange }: AiAssistantProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<AIResult | null>(null);
   const { toast } = useToast();
@@ -80,13 +81,39 @@ export default function AiAssistant({ tasks, habits }: AiAssistantProps) {
         const response = await suggestRegenerativeTasks({
             habits: "User has habits in environmental, social and personal categories. They are feeling balanced.",
             mood: "Balanced",
+            existingTasks: tasks.map(t => t.content),
         });
+
+        const handleAddTask = (taskContent: string) => {
+          const newTask: Task = {
+            id: `task-${Date.now()}`,
+            content: taskContent,
+            completed: false,
+          };
+          onTasksChange((prevTasks) => [newTask, ...prevTasks]);
+          toast({
+            title: 'Task Added',
+            description: `"${taskContent}" has been added to your list.`,
+          });
+        };
+
         setResult({
             title: "AI Regenerative Suggestions",
             content: (
-                 <ul className="list-disc list-inside space-y-2">
-                    {response.tasks.map((task, index) => <li key={index} className="text-sm text-muted-foreground">{task}</li>)}
-                </ul>
+                 <div className="space-y-4">
+                    <p className="text-sm text-muted-foreground">{response.reasoning}</p>
+                    <div className="space-y-2">
+                        {response.tasks.map((task, index) => (
+                           <div key={index} className="flex items-center justify-between gap-2 p-2 rounded-md border bg-background">
+                             <span className="text-sm">{task.content}</span>
+                             <Button size="sm" variant="outline" onClick={() => handleAddTask(task.content)}>
+                               <PlusCircle className="mr-2 h-4 w-4" />
+                               Add
+                             </Button>
+                           </div>
+                        ))}
+                    </div>
+                </div>
             )
         })
     } catch (error) {
